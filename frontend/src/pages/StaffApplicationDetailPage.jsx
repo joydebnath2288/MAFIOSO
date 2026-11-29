@@ -5,7 +5,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DataTable } from '../components/DataTable';
 import { DetailCard } from '../components/DetailCard';
 import { DocumentVaultPanel } from '../components/DocumentVaultPanel';
-import { ArrowLeftIcon, FileTextIcon, UserIcon } from '../components/Icons';
+import { ArrowLeftIcon, FileTextIcon, MessageSquareIcon, UserIcon } from '../components/Icons';
 import { LoadingSpinner } from '../components/LoadingSpinner';
 import { NoticeBanner } from '../components/NoticeBanner';
 import { PaymentDetailModal } from '../components/PaymentDetailModal';
@@ -379,6 +379,15 @@ export function StaffApplicationDetailPage() {
             >
               View Student Profile
             </Link>
+            {app.assignedConsultant && (
+              <Link
+                to={isAdmin ? '/staff/chat' : `/staff/chat?studentId=${app.studentId}`}
+                className="btn btn-primary btn-compact"
+              >
+                <MessageSquareIcon />
+                <span>{isAdmin ? 'Chat Oversight' : 'Message Student'}</span>
+              </Link>
+            )}
           </div>
         )}
       </header>

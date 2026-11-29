@@ -19,6 +19,11 @@ export function DashboardSidebar({ sections = [] }) {
                     )}
                     <span>{item.label}</span>
                   </span>
+                  {item.badgeCount > 0 && (
+                    <span className="badge-unread" aria-label={`${item.badgeCount} unread`}>
+                      {item.badgeCount}
+                    </span>
+                  )}
                   {item.badge && <span className="badge-coming-soon">{item.badge}</span>}
                 </>
               );

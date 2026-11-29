@@ -4,7 +4,7 @@ import { ApplicationTimeline } from '../components/ApplicationTimeline';
 import { DataTable } from '../components/DataTable';
 import { DetailCard } from '../components/DetailCard';
 import { DocumentVaultPanel } from '../components/DocumentVaultPanel';
-import { ArrowLeftIcon, CreditCardIcon, FileTextIcon, UsersIcon } from '../components/Icons';
+import { ArrowLeftIcon, CreditCardIcon, FileTextIcon, MessageSquareIcon, UsersIcon } from '../components/Icons';
 import { LoadingSpinner } from '../components/LoadingSpinner';
 import { NoticeBanner } from '../components/NoticeBanner';
 import { PaymentDetailModal } from '../components/PaymentDetailModal';
@@ -196,7 +196,20 @@ export function StudentApplicationDetailPage() {
           </p>
         </div>
 
-        {app && <StatusBadge status={app.status} />}
+        {app && (
+          <div className="workspace-status-group">
+            <StatusBadge status={app.status} />
+            {app.assignedConsultant && (
+              <Link
+                to={`/student/chat?consultantId=${app.assignedConsultant.id}`}
+                className="btn btn-primary btn-compact"
+              >
+                <MessageSquareIcon />
+                <span>Chat with Advisor</span>
+              </Link>
+            )}
+          </div>
+        )}
       </header>
 
       {error && <NoticeBanner type="error">{error}</NoticeBanner>}

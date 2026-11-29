@@ -2,6 +2,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { ProtectedRoute, PublicOnlyRoute } from './components/ProtectedRoute';
 import { AuthProvider } from './context/AuthContext';
+import { ChatProvider } from './context/ChatContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { AboutPage } from './pages/AboutPage';
 import { AdminConsultantDetailPage } from './pages/AdminConsultantDetailPage';
@@ -9,6 +10,7 @@ import { AdminConsultantsPage } from './pages/AdminConsultantsPage';
 import { AdminStudentDetailPage } from './pages/AdminStudentDetailPage';
 import { AdminStudentsPage } from './pages/AdminStudentsPage';
 import { AssignedStudentsPage } from './pages/AssignedStudentsPage';
+import { ChatWorkspacePage } from './pages/ChatWorkspacePage';
 import { ConsultantStudentDetailPage } from './pages/ConsultantStudentDetailPage';
 import { ContactPage } from './pages/ContactPage';
 import { HealthCheckPage } from './pages/HealthCheckPage';
@@ -36,8 +38,9 @@ export default function App() {
     <BrowserRouter>
       <ThemeProvider>
         <AuthProvider>
-          <Layout>
-            <Routes>
+          <ChatProvider>
+            <Layout>
+              <Routes>
             {/* Public routes */}
             <Route path="/" element={<LandingPage />} />
             <Route path="/about" element={<AboutPage />} />
@@ -114,6 +117,14 @@ export default function App() {
                 </ProtectedRoute>
               }
             />
+            <Route
+              path="/student/chat"
+              element={
+                <ProtectedRoute allowedRoles={['STUDENT']}>
+                  <ChatWorkspacePage />
+                </ProtectedRoute>
+              }
+            />
 
             {/* Shared Staff & Consultant routes */}
             <Route
@@ -164,6 +175,14 @@ export default function App() {
                 </ProtectedRoute>
               }
             />
+            <Route
+              path="/staff/chat"
+              element={
+                <ProtectedRoute allowedRoles={['CONSULTANT', 'ADMIN']}>
+                  <ChatWorkspacePage />
+                </ProtectedRoute>
+              }
+            />
 
             {/* Admin-only management routes */}
             <Route
@@ -202,7 +221,8 @@ export default function App() {
             <Route path="/unauthorized" element={<UnauthorizedPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
-          </Layout>
+            </Layout>
+          </ChatProvider>
         </AuthProvider>
       </ThemeProvider>
     </BrowserRouter>

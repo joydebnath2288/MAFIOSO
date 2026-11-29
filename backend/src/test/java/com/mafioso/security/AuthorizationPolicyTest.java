@@ -34,6 +34,7 @@ public class AuthorizationPolicyTest {
         assertFalse(AuthorizationPolicy.isPublicEndpoint("/api/v1/consultant/dashboard", "GET"));
         assertFalse(AuthorizationPolicy.isPublicEndpoint("/api/v1/admin/dashboard", "GET"));
         assertFalse(AuthorizationPolicy.isPublicEndpoint("/api/v1/admin/payments", "GET"));
+        assertFalse(AuthorizationPolicy.isPublicEndpoint("/api/v1/chat/conversations", "GET"));
     }
 
     @Test
@@ -59,5 +60,10 @@ public class AuthorizationPolicyTest {
         assertTrue(AuthorizationPolicy.isAuthorized("/api/v1/documents/12/download", Role.CONSULTANT));
         assertTrue(AuthorizationPolicy.isAuthorized("/api/v1/documents/12/download", Role.ADMIN));
         assertFalse(AuthorizationPolicy.isAuthorized("/api/v1/documents/12/download", null));
+
+        assertTrue(AuthorizationPolicy.isAuthorized("/api/v1/chat/conversations", Role.STUDENT));
+        assertTrue(AuthorizationPolicy.isAuthorized("/api/v1/chat/conversations", Role.CONSULTANT));
+        assertTrue(AuthorizationPolicy.isAuthorized("/api/v1/chat/conversations", Role.ADMIN));
+        assertFalse(AuthorizationPolicy.isAuthorized("/api/v1/chat/conversations", null));
     }
 }

@@ -12,6 +12,7 @@ import {
   FolderIcon,
   GraduationCapIcon,
   HelpCircleIcon,
+  MessageSquareIcon,
   PlusIcon,
   UserIcon,
   UsersIcon,
@@ -21,11 +22,13 @@ import { NoticeBanner } from '../components/NoticeBanner';
 import { StatusBadge } from '../components/StatusBadge';
 import { CreateApplicationModal } from '../components/CreateApplicationModal';
 import { useAuth } from '../hooks/useAuth';
+import { useChat } from '../hooks/useChat';
 import { fetchStudentDashboard } from '../services/studentService';
 import { formatDateOnly, formatDateTime } from '../utils/validation';
 
 export function StudentDashboardPage() {
   const { user } = useAuth();
+  const { totalUnreadCount, onlineUsers } = useChat();
   const [dashboard, setDashboard] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -88,6 +91,12 @@ export function StudentDashboardPage() {
           to: '/student/payments',
           label: 'Payments & Receipts',
           icon: CreditCardIcon,
+        },
+        {
+          to: '/student/chat',
+          label: 'Live Chat',
+          icon: MessageSquareIcon,
+          badgeCount: totalUnreadCount,
         },
       ],
     },
@@ -285,11 +294,33 @@ export function StudentDashboardPage() {
                     )}
                     <div className="metric-row">
                       <dt>Advisor Status</dt>
-                      <dd>
+                      <dd style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
                         <StatusBadge status={assignedConsultant.status} />
+                        <span
+                          className={
+                            onlineUsers[Number(assignedConsultant.id)]
+                              ? 'status-pill status-pill-up'
+                              : 'badge-muted'
+                          }
+                        >
+                          {onlineUsers[Number(assignedConsultant.id)] ? 'Online' : 'Offline'}
+                        </span>
                       </dd>
                     </div>
                   </dl>
+                )}
+                {assignedConsultant && (
+                  <div style={{ marginTop: '12px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <Link
+                      to={`/student/chat?consultantId=${assignedConsultant.id}`}
+                      className="btn btn-primary btn-compact"
+                    >
+                      <MessageSquareIcon />
+                      <span>
+                        {totalUnreadCount > 0 ? `Chat with Advisor (${totalUnreadCount})` : 'Chat with Advisor'}
+                      </span>
+                    </Link>
+                  </div>
                 )}
               </article>
             </div>

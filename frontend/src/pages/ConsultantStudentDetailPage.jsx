@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { DataTable } from '../components/DataTable';
 import { DetailCard } from '../components/DetailCard';
 import { DocumentVaultPanel } from '../components/DocumentVaultPanel';
-import { ArrowLeftIcon, BookOpenIcon, PassportIcon, UserIcon } from '../components/Icons';
+import { ArrowLeftIcon, BookOpenIcon, MessageSquareIcon, PassportIcon, UserIcon } from '../components/Icons';
 import { LoadingSpinner } from '../components/LoadingSpinner';
 import { NoticeBanner } from '../components/NoticeBanner';
 import { StatusBadge } from '../components/StatusBadge';
@@ -107,7 +107,15 @@ export function ConsultantStudentDetailPage() {
           <h1 className="page-title">{student ? student.fullName : 'Student Dossier'}</h1>
           <p className="page-subtitle">{student ? student.email : 'Assigned student profile'}</p>
         </div>
-        {student && <StatusBadge status={student.status} />}
+        {student && (
+          <div className="workspace-status-group">
+            <StatusBadge status={student.status} />
+            <Link to={`/staff/chat?studentId=${student.id}`} className="btn btn-primary btn-compact">
+              <MessageSquareIcon />
+              <span>Message Student</span>
+            </Link>
+          </div>
+        )}
       </header>
 
       {feedback && <NoticeBanner type="success">{feedback}</NoticeBanner>}

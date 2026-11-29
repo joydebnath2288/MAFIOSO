@@ -145,10 +145,77 @@ public class SecurityFiltersTest {
         assertTrue(session.invalidated);
     }
 
+    @Test
+    public void webSocketAuthFilterEnforcesAuthenticationAndOrigin() throws Exception {
+        User activeStudent = new User();
+        activeStudent.setId(10L);
+        activeStudent.setFullName("Active Student");
+        activeStudent.setEmail("active.student@example.com");
+        activeStudent.setRole(Role.STUDENT);
+        activeStudent.setStatus(AccountStatus.ACTIVE);
+
+        WebSocketAuthFilter filter = new WebSocketAuthFilter(new StubUserDao(activeStudent));
+
+        // 1. Unauthenticated -> 401
+        MockResponse unauthResp = new MockResponse();
+        AtomicBoolean unauthPassed = new AtomicBoolean(false);
+        filter.doFilter(
+                mockRequestWithHeaders("GET", "/ws/chat", null, Collections.<String, String>emptyMap()),
+                unauthResp.asHttpResponse(),
+                (r, s) -> unauthPassed.set(true)
+        );
+        assertFalse(unauthPassed.get());
+        assertEquals(401, unauthResp.status.get());
+
+        // 2. Authenticated but disallowed cross-site Origin -> 403
+        MockSession validSession = new MockSession();
+        validSession.attrs.put(
+                SessionUtil.SESSION_USER_ATTR,
+                new AuthenticatedUser(10L, "Active Student", "active.student@example.com", Role.STUDENT)
+        );
+        Map<String, String> badOriginHeaders = new HashMap<String, String>();
+        badOriginHeaders.put("Host", "localhost");
+        badOriginHeaders.put("Origin", "https://evil.example");
+        MockResponse badOriginResp = new MockResponse();
+        AtomicBoolean badOriginPassed = new AtomicBoolean(false);
+        filter.doFilter(
+                mockRequestWithHeaders("GET", "/ws/chat", validSession, badOriginHeaders),
+                badOriginResp.asHttpResponse(),
+                (r, s) -> badOriginPassed.set(true)
+        );
+        assertFalse(badOriginPassed.get());
+        assertEquals(403, badOriginResp.status.get());
+        assertTrue(badOriginResp.body.toString().contains("ORIGIN_FORBIDDEN"));
+
+        // 3. Authenticated + matching Origin -> allowed
+        Map<String, String> goodOriginHeaders = new HashMap<String, String>();
+        goodOriginHeaders.put("Host", "localhost:5173");
+        goodOriginHeaders.put("Origin", "http://localhost:5173");
+        MockResponse okResp = new MockResponse();
+        AtomicBoolean okPassed = new AtomicBoolean(false);
+        filter.doFilter(
+                mockRequestWithHeaders("GET", "/ws/chat", validSession, goodOriginHeaders),
+                okResp.asHttpResponse(),
+                (r, s) -> okPassed.set(true)
+        );
+        assertTrue(okPassed.get());
+    }
+
     private static HttpServletRequest mockRequest(String method,
                                                   String uri,
                                                   MockSession session,
                                                   String csrfHeader) {
+        Map<String, String> headers = new HashMap<String, String>();
+        if (csrfHeader != null) {
+            headers.put(CsrfTokenUtil.HEADER_NAME, csrfHeader);
+        }
+        return mockRequestWithHeaders(method, uri, session, headers);
+    }
+
+    private static HttpServletRequest mockRequestWithHeaders(String method,
+                                                             String uri,
+                                                             MockSession session,
+                                                             Map<String, String> headers) {
         Map<String, Object> requestAttrs = new HashMap<String, Object>();
         return (HttpServletRequest) Proxy.newProxyInstance(
                 HttpServletRequest.class.getClassLoader(),
@@ -166,7 +233,12 @@ public class SecurityFiltersTest {
                     }
                     if ("getHeader".equals(name)) {
                         String headerName = (String) args[0];
-                        return CsrfTokenUtil.HEADER_NAME.equalsIgnoreCase(headerName) ? csrfHeader : null;
+                        for (Map.Entry<String, String> entry : headers.entrySet()) {
+                            if (entry.getKey().equalsIgnoreCase(headerName)) {
+                                return entry.getValue();
+                            }
+                        }
+                        return null;
                     }
                     if ("getSession".equals(name)) {
                         boolean create = args != null && args.length == 1 && Boolean.TRUE.equals(args[0]);

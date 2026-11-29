@@ -27,6 +27,7 @@ import com.mafioso.model.User;
 import com.mafioso.util.DatabaseUtil;
 import com.mafioso.util.PasswordUtil;
 import com.mafioso.util.ValidationUtil;
+import com.mafioso.websocket.ChatWebSocketManager;
 
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -373,6 +374,9 @@ public class AdminUserServiceImpl implements AdminUserService {
                 }
                 User refreshed = userDao.findByIdAndRole(connection, userId, expectedRole);
                 connection.commit();
+                if (targetStatus != AccountStatus.ACTIVE) {
+                    ChatWebSocketManager.getInstance().disconnectUser(userId, "Account deactivated.");
+                }
                 return refreshed;
             } catch (SQLException ex) {
                 rollbackQuietly(connection);

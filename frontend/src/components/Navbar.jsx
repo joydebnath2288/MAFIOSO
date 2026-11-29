@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { env } from '../config/env';
 import { useAuth } from '../hooks/useAuth';
+import { useChat } from '../hooks/useChat';
 import { CloseIcon, LogOutIcon, MenuIcon } from './Icons';
 import { ThemeSwitcher } from './ThemeSwitcher';
 
@@ -23,6 +24,7 @@ function getNavItemsForUser(user) {
       { to: '/staff/applications', label: 'Applications', end: false },
       { to: '/staff/students', label: 'Students', end: false },
       { to: '/staff/consultants', label: 'Consultants', end: false },
+      { to: '/staff/chat', label: 'Chat Oversight', end: false, isChat: true },
       { to: '/health', label: 'System Health', end: false },
     ];
   }
@@ -32,6 +34,7 @@ function getNavItemsForUser(user) {
       { to: '/staff/dashboard', label: 'Overview', end: true },
       { to: '/staff/assigned-students', label: 'Assigned Students', end: false },
       { to: '/staff/applications', label: 'Applications', end: false },
+      { to: '/staff/chat', label: 'Messages', end: false, isChat: true },
     ];
   }
   if (user.role === 'STUDENT') {
@@ -40,6 +43,7 @@ function getNavItemsForUser(user) {
       { to: '/student/dashboard', label: 'Dashboard', end: false },
       { to: '/student/applications', label: 'Applications', end: false },
       { to: '/student/documents', label: 'Documents', end: false },
+      { to: '/student/chat', label: 'Messages', end: false, isChat: true },
       { to: '/student/profile', label: 'Profile', end: false },
     ];
   }
@@ -48,6 +52,7 @@ function getNavItemsForUser(user) {
 
 export function Navbar() {
   const { user, isAuthenticated, loading, logout } = useAuth();
+  const { totalUnreadCount } = useChat();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -109,7 +114,12 @@ export function Navbar() {
               end={item.end}
               className={({ isActive }) => `nav-link${isActive ? ' nav-link-active' : ''}`}
             >
-              {item.label}
+              <span>{item.label}</span>
+              {item.isChat && totalUnreadCount > 0 && (
+                <span className="badge-unread nav-unread-badge" aria-label={`${totalUnreadCount} unread messages`}>
+                  {totalUnreadCount}
+                </span>
+              )}
             </NavLink>
           ))}
         </nav>
@@ -172,7 +182,10 @@ export function Navbar() {
                 className={({ isActive }) => `nav-link${isActive ? ' nav-link-active' : ''}`}
                 onClick={() => setMobileOpen(false)}
               >
-                {item.label}
+                <span>{item.label}</span>
+                {item.isChat && totalUnreadCount > 0 && (
+                  <span className="badge-unread nav-unread-badge">{totalUnreadCount}</span>
+                )}
               </NavLink>
             ))}
 

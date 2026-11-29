@@ -10,6 +10,7 @@ import {
   CreditCardIcon,
   FileTextIcon,
   GraduationCapIcon,
+  MessageSquareIcon,
   ServerIcon,
   ShieldIcon,
   UserIcon,
@@ -20,12 +21,14 @@ import { NoticeBanner } from '../components/NoticeBanner';
 import { StatCard } from '../components/StatCard';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../hooks/useAuth';
+import { useChat } from '../hooks/useChat';
 import { fetchAdminDashboard } from '../services/authService';
 import { fetchConsultantDashboard } from '../services/consultantService';
 import { formatDateOnly, formatDateTime } from '../utils/validation';
 
 export function StaffDashboardPage() {
   const { user } = useAuth();
+  const { totalUnreadCount } = useChat();
   const isAdmin = user && user.role === 'ADMIN';
 
   const [consultantData, setConsultantData] = useState(null);
@@ -112,6 +115,11 @@ export function StaffDashboardPage() {
           icon: CreditCardIcon,
         },
         {
+          to: '/staff/chat',
+          label: 'Chat Oversight',
+          icon: MessageSquareIcon,
+        },
+        {
           to: '/health',
           label: 'System Health',
           icon: ServerIcon,
@@ -152,6 +160,12 @@ export function StaffDashboardPage() {
           to: '/staff/payments',
           label: 'Payments',
           icon: CreditCardIcon,
+        },
+        {
+          to: '/staff/chat',
+          label: 'Live Chat',
+          icon: MessageSquareIcon,
+          badgeCount: totalUnreadCount,
         },
         {
           key: 'profile',

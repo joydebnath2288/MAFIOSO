@@ -19,6 +19,7 @@ import com.mafioso.service.ValidationException;
 import com.mafioso.util.CsrfTokenUtil;
 import com.mafioso.util.JsonUtil;
 import com.mafioso.util.SessionUtil;
+import com.mafioso.websocket.ChatWebSocketManager;
 
 import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
@@ -245,6 +246,10 @@ public class AuthController extends HttpServlet {
     }
 
     private void handleLogout(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+        AuthenticatedUser principal = SessionUtil.getAuthenticatedUser(req);
+        if (principal != null) {
+            ChatWebSocketManager.getInstance().disconnectUser(principal.getId(), "Signed out.");
+        }
         SessionUtil.invalidateSession(req, resp);
         JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
                 ApiResponse.ok("Signed out successfully.", null));

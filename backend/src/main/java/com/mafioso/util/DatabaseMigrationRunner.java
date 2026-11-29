@@ -56,6 +56,12 @@ public final class DatabaseMigrationRunner {
                     "Milestone 5 SSLCOMMERZ payment integration and transaction audit",
                     "V004__payments_schema.sql",
                     "/db/migrations/V004__payments_schema.sql"
+            ),
+            new MigrationSpec(
+                    "V005",
+                    "Milestone 6 real-time WebSocket chat and messaging schema",
+                    "V005__chat_messaging_schema.sql",
+                    "/db/migrations/V005__chat_messaging_schema.sql"
             )
     ));
 
