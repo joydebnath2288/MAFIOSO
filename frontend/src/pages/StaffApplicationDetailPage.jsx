@@ -8,8 +8,17 @@ import { DocumentVaultPanel } from '../components/DocumentVaultPanel';
 import { ArrowLeftIcon, FileTextIcon, UserIcon } from '../components/Icons';
 import { LoadingSpinner } from '../components/LoadingSpinner';
 import { NoticeBanner } from '../components/NoticeBanner';
+import { PaymentDetailModal } from '../components/PaymentDetailModal';
+import { formatMoney, PaymentReceiptModal } from '../components/PaymentReceiptModal';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../hooks/useAuth';
+import {
+  fetchStaffPaymentDetail,
+  fetchStaffPaymentReceipt,
+  fetchStaffPayments,
+  getStaffReceiptDownloadUrl,
+  verifyAdminPayment,
+} from '../services/paymentService';
 import {
   assignAdminConsultant,
   fetchAdminApplicationDetail,
@@ -49,9 +58,22 @@ export function StaffApplicationDetailPage() {
   const isAdmin = user && user.role === 'ADMIN';
 
   const [detail, setDetail] = useState(null);
+  const [appPayments, setAppPayments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
+
+  const [paymentDetailOpen, setPaymentDetailOpen] = useState(false);
+  const [paymentDetailData, setPaymentDetailData] = useState(null);
+  const [paymentDetailLoading, setPaymentDetailLoading] = useState(false);
+  const [paymentDetailError, setPaymentDetailError] = useState('');
+  const [verifyingPaymentId, setVerifyingPaymentId] = useState(null);
+
+  const [receiptOpen, setReceiptOpen] = useState(false);
+  const [receiptData, setReceiptData] = useState(null);
+  const [receiptPaymentId, setReceiptPaymentId] = useState(null);
+  const [receiptLoading, setReceiptLoading] = useState(false);
+  const [receiptError, setReceiptError] = useState('');
 
   const [nextStatus, setNextStatus] = useState('UNDER_REVIEW');
   const [statusNote, setStatusNote] = useState('');
@@ -65,9 +87,13 @@ export function StaffApplicationDetailPage() {
   const loadDetail = useCallback(async () => {
     setLoading(true);
     setError('');
-    const res = isAdmin
-      ? await fetchAdminApplicationDetail(id)
-      : await fetchConsultantApplicationDetail(id);
+    const [res, payRes] = await Promise.all([
+      isAdmin ? fetchAdminApplicationDetail(id) : fetchConsultantApplicationDetail(id),
+      fetchStaffPayments({ isAdmin, applicationId: id, page: 1, pageSize: 20 }),
+    ]);
+    if (payRes.ok && payRes.data && payRes.data.success && payRes.data.data) {
+      setAppPayments(payRes.data.data.items || []);
+    }
     if (res.ok && res.data && res.data.success && res.data.data) {
       const data = res.data.data;
       setDetail(data);
@@ -186,6 +212,102 @@ export function StaffApplicationDetailPage() {
     }
     return res;
   }
+
+  async function handleOpenPaymentDetail(paymentId) {
+    setPaymentDetailOpen(true);
+    setPaymentDetailLoading(true);
+    setPaymentDetailError('');
+    setPaymentDetailData(null);
+    const res = await fetchStaffPaymentDetail(isAdmin, paymentId);
+    if (res.ok && res.data && res.data.success && res.data.data) {
+      setPaymentDetailData(res.data.data);
+    } else {
+      setPaymentDetailError(res.error || 'Unable to load payment details.');
+    }
+    setPaymentDetailLoading(false);
+  }
+
+  async function handleOpenReceipt(paymentId) {
+    setReceiptOpen(true);
+    setReceiptPaymentId(paymentId);
+    setReceiptLoading(true);
+    setReceiptError('');
+    setReceiptData(null);
+    const res = await fetchStaffPaymentReceipt(isAdmin, paymentId);
+    if (res.ok && res.data && res.data.success && res.data.data) {
+      setReceiptData(res.data.data);
+    } else {
+      setReceiptError(res.error || 'Receipt is not available.');
+    }
+    setReceiptLoading(false);
+  }
+
+  async function handleVerifyPayment(paymentId) {
+    if (!isAdmin || verifyingPaymentId) return;
+    setVerifyingPaymentId(paymentId);
+    try {
+      const res = await verifyAdminPayment(paymentId);
+      if (res.ok && res.data && res.data.success && res.data.data) {
+        setPaymentDetailData(res.data.data);
+        await loadDetail();
+      }
+    } finally {
+      setVerifyingPaymentId(null);
+    }
+  }
+
+  const paymentColumns = [
+    {
+      key: 'transactionId',
+      header: 'Transaction ID',
+      render: (row) => <span className="mono-val">{row.transactionId}</span>,
+    },
+    {
+      key: 'feeLabel',
+      header: 'Fee',
+      render: (row) => <span>{row.feeLabel}</span>,
+    },
+    {
+      key: 'amount',
+      header: 'Amount',
+      render: (row) => <span className="mono-val">{formatMoney(row.amount, row.currency)}</span>,
+    },
+    {
+      key: 'paymentStatus',
+      header: 'Status',
+      render: (row) => <StatusBadge status={row.paymentStatus} />,
+    },
+    {
+      key: 'createdAt',
+      header: 'Date',
+      render: (row) => <span className="mono-val">{formatDateTime(row.paidAt || row.createdAt)}</span>,
+    },
+    {
+      key: 'actions',
+      header: 'Action',
+      align: 'right',
+      render: (row) => (
+        <div style={{ display: 'inline-flex', gap: '8px' }}>
+          <button
+            type="button"
+            className="btn btn-secondary btn-compact"
+            onClick={() => handleOpenPaymentDetail(row.id)}
+          >
+            Details
+          </button>
+          {row.receiptAvailable && (
+            <button
+              type="button"
+              className="btn btn-primary btn-compact"
+              onClick={() => handleOpenReceipt(row.id)}
+            >
+              Receipt
+            </button>
+          )}
+        </div>
+      ),
+    },
+  ];
 
   const assignmentColumns = [
     {
@@ -458,8 +580,53 @@ export function StaffApplicationDetailPage() {
               onReview={handleDocumentReview}
             />
           </section>
+
+          <section className="section-card">
+            <div className="section-card-header">
+              <div>
+                <h2 className="health-card-title">Application Payments</h2>
+                <div className="health-card-endpoint">
+                  Gateway-verified payment history for {app.referenceNumber}
+                </div>
+              </div>
+              <Link to="/staff/payments" className="btn btn-secondary btn-compact">
+                All Payments
+              </Link>
+            </div>
+
+            <DataTable
+              columns={paymentColumns}
+              rows={appPayments}
+              emptyTitle="No payment transactions yet"
+              emptyMessage="Student fee payment attempts for this application will appear here."
+            />
+          </section>
         </div>
       ) : null}
+
+      <PaymentDetailModal
+        open={paymentDetailOpen}
+        detail={paymentDetailData}
+        loading={paymentDetailLoading}
+        error={paymentDetailError}
+        verifying={verifyingPaymentId === paymentDetailData?.payment?.id}
+        canVerify={Boolean(isAdmin)}
+        onVerify={handleVerifyPayment}
+        onOpenReceipt={(pid) => {
+          setPaymentDetailOpen(false);
+          handleOpenReceipt(pid);
+        }}
+        onClose={() => setPaymentDetailOpen(false)}
+      />
+
+      <PaymentReceiptModal
+        open={receiptOpen}
+        receipt={receiptData}
+        loading={receiptLoading}
+        error={receiptError}
+        downloadUrl={receiptPaymentId ? getStaffReceiptDownloadUrl(isAdmin, receiptPaymentId) : null}
+        onClose={() => setReceiptOpen(false)}
+      />
 
       <ConfirmDialog
         open={removeDialogOpen}

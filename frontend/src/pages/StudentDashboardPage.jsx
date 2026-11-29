@@ -7,6 +7,7 @@ import {
   ArrowRightIcon,
   CalendarIcon,
   ClockIcon,
+  CreditCardIcon,
   FileTextIcon,
   FolderIcon,
   GraduationCapIcon,
@@ -82,6 +83,11 @@ export function StudentDashboardPage() {
           to: '/student/documents',
           label: 'My Documents',
           icon: FolderIcon,
+        },
+        {
+          to: '/student/payments',
+          label: 'Payments & Receipts',
+          icon: CreditCardIcon,
         },
       ],
     },
@@ -340,6 +346,19 @@ export function StudentDashboardPage() {
                     </div>
                     <Link to="/student/documents" className="text-link" style={{ fontSize: '12px' }}>
                       Vault
+                    </Link>
+                  </div>
+
+                  <div className="dossier-row">
+                    <span className="status-dot status-dot-accent" aria-hidden="true" />
+                    <div>
+                      <div className="dossier-row-title">Consultancy Fee Payments</div>
+                      <div className="dossier-row-detail">
+                        Pay fees via SSLCOMMERZ and download verified receipts
+                      </div>
+                    </div>
+                    <Link to="/student/payments" className="text-link" style={{ fontSize: '12px' }}>
+                      Payments
                     </Link>
                   </div>
                 </div>

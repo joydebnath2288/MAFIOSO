@@ -21,10 +21,12 @@ import { ServicesPage } from './pages/ServicesPage';
 import { StaffApplicationDetailPage } from './pages/StaffApplicationDetailPage';
 import { StaffApplicationsPage } from './pages/StaffApplicationsPage';
 import { StaffDashboardPage } from './pages/StaffDashboardPage';
+import { StaffPaymentsPage } from './pages/StaffPaymentsPage';
 import { StudentApplicationDetailPage } from './pages/StudentApplicationDetailPage';
 import { StudentApplicationsPage } from './pages/StudentApplicationsPage';
 import { StudentDashboardPage } from './pages/StudentDashboardPage';
 import { StudentDocumentsPage } from './pages/StudentDocumentsPage';
+import { StudentPaymentsPage } from './pages/StudentPaymentsPage';
 import { StudentProfilePage } from './pages/StudentProfilePage';
 import { StudyInUkPage } from './pages/StudyInUkPage';
 import { UnauthorizedPage } from './pages/UnauthorizedPage';
@@ -104,6 +106,14 @@ export default function App() {
                 </ProtectedRoute>
               }
             />
+            <Route
+              path="/student/payments"
+              element={
+                <ProtectedRoute allowedRoles={['STUDENT']}>
+                  <StudentPaymentsPage />
+                </ProtectedRoute>
+              }
+            />
 
             {/* Shared Staff & Consultant routes */}
             <Route
@@ -143,6 +153,14 @@ export default function App() {
               element={
                 <ProtectedRoute allowedRoles={['CONSULTANT', 'ADMIN']}>
                   <StaffApplicationDetailPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/staff/payments"
+              element={
+                <ProtectedRoute allowedRoles={['CONSULTANT', 'ADMIN']}>
+                  <StaffPaymentsPage />
                 </ProtectedRoute>
               }
             />

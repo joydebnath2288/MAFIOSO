@@ -7,6 +7,7 @@ import { EmptyState } from '../components/EmptyState';
 import {
   ActivityIcon,
   ArrowRightIcon,
+  CreditCardIcon,
   FileTextIcon,
   GraduationCapIcon,
   ServerIcon,
@@ -106,6 +107,11 @@ export function StaffDashboardPage() {
           icon: UsersIcon,
         },
         {
+          to: '/staff/payments',
+          label: 'Payments',
+          icon: CreditCardIcon,
+        },
+        {
           to: '/health',
           label: 'System Health',
           icon: ServerIcon,
@@ -141,6 +147,11 @@ export function StaffDashboardPage() {
           to: '/staff/applications',
           label: 'Assigned Applications',
           icon: FileTextIcon,
+        },
+        {
+          to: '/staff/payments',
+          label: 'Payments',
+          icon: CreditCardIcon,
         },
         {
           key: 'profile',

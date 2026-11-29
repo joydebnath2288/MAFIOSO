@@ -4,7 +4,13 @@ import com.mafioso.dto.ApiResponse;
 import com.mafioso.dto.ApplicationDocumentResponse;
 import com.mafioso.dto.ApplicationResponse;
 import com.mafioso.dto.CreateApplicationRequest;
+import com.mafioso.dto.FeeScheduleItemResponse;
+import com.mafioso.dto.InitiatePaymentRequest;
 import com.mafioso.dto.PagedResponse;
+import com.mafioso.dto.PaymentDetailResponse;
+import com.mafioso.dto.PaymentInitiationResponse;
+import com.mafioso.dto.PaymentReceiptResponse;
+import com.mafioso.dto.PaymentResponse;
 import com.mafioso.dto.StudentProfileRequest;
 import com.mafioso.dto.StudentProfileResponse;
 import com.mafioso.dto.UserResponse;
@@ -17,6 +23,12 @@ import com.mafioso.service.AuthenticationException;
 import com.mafioso.service.DocumentService;
 import com.mafioso.service.DocumentServiceImpl;
 import com.mafioso.service.ForbiddenException;
+import com.mafioso.service.PaymentConflictException;
+import com.mafioso.service.PaymentGatewayException;
+import com.mafioso.service.PaymentReceiptService;
+import com.mafioso.service.PaymentReceiptServiceImpl;
+import com.mafioso.service.PaymentService;
+import com.mafioso.service.PaymentServiceImpl;
 import com.mafioso.service.ResourceNotFoundException;
 import com.mafioso.service.StudentProfileService;
 import com.mafioso.service.StudentProfileServiceImpl;
@@ -55,18 +67,27 @@ public class StudentController extends HttpServlet {
 
     private static final Pattern APPLICATION_ID_PATTERN = Pattern.compile("^/applications/(\\d+)$");
     private static final Pattern APPLICATION_DOCS_PATTERN = Pattern.compile("^/applications/(\\d+)/documents$");
+    private static final Pattern PAYMENT_ID_PATTERN = Pattern.compile("^/payments/(\\d+)$");
+    private static final Pattern PAYMENT_BY_TX_PATTERN = Pattern.compile("^/payments/by-tx/([A-Za-z0-9\\-_]+)$");
+    private static final Pattern PAYMENT_VERIFY_PATTERN = Pattern.compile("^/payments/(\\d+)/verify$");
+    private static final Pattern PAYMENT_RECEIPT_PATTERN = Pattern.compile("^/payments/(\\d+)/receipt$");
+    private static final Pattern PAYMENT_RECEIPT_DOWNLOAD_PATTERN = Pattern.compile("^/payments/(\\d+)/receipt/download$");
 
     private final transient AuthService authService;
     private final transient StudentProfileService profileService;
     private final transient ApplicationService applicationService;
     private final transient DocumentService documentService;
+    private final transient PaymentService paymentService;
+    private final transient PaymentReceiptService paymentReceiptService;
 
     public StudentController() {
         this(
                 new AuthServiceImpl(),
                 new StudentProfileServiceImpl(),
                 new ApplicationServiceImpl(),
-                new DocumentServiceImpl()
+                new DocumentServiceImpl(),
+                new PaymentServiceImpl(),
+                new PaymentReceiptServiceImpl()
         );
     }
 
@@ -74,10 +95,28 @@ public class StudentController extends HttpServlet {
                              StudentProfileService profileService,
                              ApplicationService applicationService,
                              DocumentService documentService) {
+        this(
+                authService,
+                profileService,
+                applicationService,
+                documentService,
+                new PaymentServiceImpl(),
+                new PaymentReceiptServiceImpl()
+        );
+    }
+
+    public StudentController(AuthService authService,
+                             StudentProfileService profileService,
+                             ApplicationService applicationService,
+                             DocumentService documentService,
+                             PaymentService paymentService,
+                             PaymentReceiptService paymentReceiptService) {
         this.authService = authService;
         this.profileService = profileService;
         this.applicationService = applicationService;
         this.documentService = documentService;
+        this.paymentService = paymentService;
+        this.paymentReceiptService = paymentReceiptService;
     }
 
     @Override
@@ -159,9 +198,61 @@ public class StudentController extends HttpServlet {
                 return;
             }
 
+            if ("/payments/fees".equals(subPath)) {
+                Long applicationId = ControllerSupport.parseOptionalLongParam(req.getParameter("applicationId"), "applicationId");
+                List<FeeScheduleItemResponse> fees = paymentService.getApplicableFeesForStudent(principal.getId(), applicationId);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK, ApiResponse.ok(Collections.singletonMap("items", fees)));
+                return;
+            }
+
+            if ("/payments".equals(subPath)) {
+                int page = ControllerSupport.parsePositiveInt(req.getParameter("page"), 1, "page");
+                int pageSize = ControllerSupport.parsePositiveInt(req.getParameter("pageSize"), 10, "pageSize");
+                Long applicationId = ControllerSupport.parseOptionalLongParam(req.getParameter("applicationId"), "applicationId");
+                String status = req.getParameter("status");
+                PagedResponse<PaymentResponse> payments =
+                        paymentService.listStudentPayments(principal.getId(), applicationId, status, page, pageSize);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK, ApiResponse.ok(payments));
+                return;
+            }
+
+            Matcher paymentByTxMatcher = PAYMENT_BY_TX_PATTERN.matcher(subPath);
+            if (paymentByTxMatcher.matches()) {
+                PaymentDetailResponse detail =
+                        paymentService.getStudentPaymentByTransactionId(principal.getId(), paymentByTxMatcher.group(1));
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK, ApiResponse.ok(detail));
+                return;
+            }
+
+            Matcher paymentReceiptDlMatcher = PAYMENT_RECEIPT_DOWNLOAD_PATTERN.matcher(subPath);
+            if (paymentReceiptDlMatcher.matches()) {
+                long paymentId = ControllerSupport.parsePathId(paymentReceiptDlMatcher.group(1));
+                PaymentReceiptResponse receipt = paymentReceiptService.getAuthorizedReceipt(principal, paymentId);
+                String html = paymentReceiptService.renderReceiptHtml(receipt);
+                ControllerSupport.writeHtmlReceiptDownload(resp, receipt.getReceiptNumber(), html);
+                return;
+            }
+
+            Matcher paymentReceiptMatcher = PAYMENT_RECEIPT_PATTERN.matcher(subPath);
+            if (paymentReceiptMatcher.matches()) {
+                long paymentId = ControllerSupport.parsePathId(paymentReceiptMatcher.group(1));
+                PaymentReceiptResponse receipt = paymentReceiptService.getAuthorizedReceipt(principal, paymentId);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK, ApiResponse.ok(receipt));
+                return;
+            }
+
+            Matcher paymentIdMatcher = PAYMENT_ID_PATTERN.matcher(subPath);
+            if (paymentIdMatcher.matches()) {
+                long paymentId = ControllerSupport.parsePathId(paymentIdMatcher.group(1));
+                PaymentDetailResponse detail = paymentService.getStudentPaymentDetail(principal.getId(), paymentId);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK, ApiResponse.ok(detail));
+                return;
+            }
+
             JsonUtil.writeJson(resp, HttpServletResponse.SC_NOT_FOUND,
                     ApiResponse.error("NOT_FOUND", "Student endpoint not found."));
-        } catch (ValidationException | ForbiddenException | ResourceNotFoundException | AuthenticationException ex) {
+        } catch (ValidationException | ForbiddenException | ResourceNotFoundException | AuthenticationException
+                | PaymentConflictException | PaymentGatewayException ex) {
             ControllerSupport.writeDomainError(resp, ex);
         } catch (SQLException ex) {
             LOGGER.log(Level.SEVERE, "Database error handling student GET request", ex);
@@ -206,9 +297,38 @@ public class StudentController extends HttpServlet {
                 return;
             }
 
+            if ("/payments/initiate".equals(subPath)) {
+                InitiatePaymentRequest request;
+                try {
+                    request = JsonUtil.readJsonBody(req, InitiatePaymentRequest.class);
+                } catch (IllegalArgumentException ex) {
+                    JsonUtil.writeJson(resp, HttpServletResponse.SC_BAD_REQUEST,
+                            ApiResponse.error("INVALID_JSON", ex.getMessage()));
+                    return;
+                }
+                PaymentInitiationResponse initiated = paymentService.initiateStudentPayment(
+                        principal.getId(),
+                        request,
+                        ControllerSupport.resolveFallbackBaseUrl(req)
+                );
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_CREATED,
+                        ApiResponse.ok("Payment session created. Redirecting to SSLCOMMERZ checkout.", initiated));
+                return;
+            }
+
+            Matcher paymentVerifyMatcher = PAYMENT_VERIFY_PATTERN.matcher(subPath);
+            if (paymentVerifyMatcher.matches()) {
+                long paymentId = ControllerSupport.parsePathId(paymentVerifyMatcher.group(1));
+                PaymentDetailResponse verified = paymentService.verifyPendingPayment(principal, paymentId);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
+                        ApiResponse.ok("Payment verification check completed.", verified));
+                return;
+            }
+
             JsonUtil.writeJson(resp, HttpServletResponse.SC_NOT_FOUND,
                     ApiResponse.error("NOT_FOUND", "Student endpoint not found."));
-        } catch (ValidationException | ForbiddenException | ResourceNotFoundException | AuthenticationException ex) {
+        } catch (ValidationException | ForbiddenException | ResourceNotFoundException | AuthenticationException
+                | PaymentConflictException | PaymentGatewayException ex) {
             ControllerSupport.writeDomainError(resp, ex);
         } catch (SQLException ex) {
             LOGGER.log(Level.SEVERE, "Database error handling student POST request", ex);

@@ -48,11 +48,38 @@ public final class AuthorizationPolicy {
         if ("POST".equals(upperMethod) && (
                 "/api/v1/auth/register".equals(normalizedPath)
                         || "/api/v1/auth/login".equals(normalizedPath)
-                        || "/api/v1/auth/logout".equals(normalizedPath))) {
+                        || "/api/v1/auth/logout".equals(normalizedPath)
+                        || "/api/v1/payments/sslcommerz/success".equals(normalizedPath)
+                        || "/api/v1/payments/sslcommerz/fail".equals(normalizedPath)
+                        || "/api/v1/payments/sslcommerz/cancel".equals(normalizedPath)
+                        || "/api/v1/payments/sslcommerz/ipn".equals(normalizedPath))) {
+            return true;
+        }
+
+        if ("GET".equals(upperMethod) && (
+                "/api/v1/payments/sslcommerz/success".equals(normalizedPath)
+                        || "/api/v1/payments/sslcommerz/fail".equals(normalizedPath)
+                        || "/api/v1/payments/sslcommerz/cancel".equals(normalizedPath))) {
             return true;
         }
 
         return false;
+    }
+
+    /**
+     * External server-to-server or cross-origin gateway form-POST callbacks that cannot carry
+     * MAFIOSO session CSRF tokens. All state mutations on these endpoints are verified server-side
+     * with SSLCOMMERZ's Order Validation API before committing.
+     */
+    public static boolean isCsrfExemptEndpoint(String path, String method) {
+        if (path == null || !"POST".equalsIgnoreCase(method)) {
+            return false;
+        }
+        String normalizedPath = normalizePath(path);
+        return "/api/v1/payments/sslcommerz/success".equals(normalizedPath)
+                || "/api/v1/payments/sslcommerz/fail".equals(normalizedPath)
+                || "/api/v1/payments/sslcommerz/cancel".equals(normalizedPath)
+                || "/api/v1/payments/sslcommerz/ipn".equals(normalizedPath);
     }
 
     /**

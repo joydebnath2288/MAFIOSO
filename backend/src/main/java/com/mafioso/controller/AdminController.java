@@ -7,6 +7,8 @@ import com.mafioso.dto.AssignConsultantRequest;
 import com.mafioso.dto.ConsultantSummaryResponse;
 import com.mafioso.dto.CreateConsultantRequest;
 import com.mafioso.dto.PagedResponse;
+import com.mafioso.dto.PaymentDetailResponse;
+import com.mafioso.dto.PaymentReceiptResponse;
 import com.mafioso.dto.ReviewDocumentRequest;
 import com.mafioso.dto.UpdateApplicationStatusRequest;
 import com.mafioso.dto.UpdateUserStatusRequest;
@@ -21,6 +23,12 @@ import com.mafioso.service.DocumentService;
 import com.mafioso.service.DocumentServiceImpl;
 import com.mafioso.service.DuplicateEmailException;
 import com.mafioso.service.ForbiddenException;
+import com.mafioso.service.PaymentConflictException;
+import com.mafioso.service.PaymentGatewayException;
+import com.mafioso.service.PaymentReceiptService;
+import com.mafioso.service.PaymentReceiptServiceImpl;
+import com.mafioso.service.PaymentService;
+import com.mafioso.service.PaymentServiceImpl;
 import com.mafioso.service.ResourceNotFoundException;
 import com.mafioso.service.ValidationException;
 import com.mafioso.util.JsonUtil;
@@ -56,25 +64,59 @@ public class AdminController extends HttpServlet {
     private static final Pattern APPLICATION_STATUS_PATTERN = Pattern.compile("^/applications/(\\d+)/status$");
     private static final Pattern APPLICATION_ASSIGN_PATTERN = Pattern.compile("^/applications/(\\d+)/assign-consultant$");
     private static final Pattern DOCUMENT_REVIEW_PATTERN = Pattern.compile("^/documents/(\\d+)/review$");
+    private static final Pattern PAYMENT_ID_PATTERN = Pattern.compile("^/payments/(\\d+)$");
+    private static final Pattern PAYMENT_VERIFY_PATTERN = Pattern.compile("^/payments/(\\d+)/verify$");
+    private static final Pattern PAYMENT_RECEIPT_PATTERN = Pattern.compile("^/payments/(\\d+)/receipt$");
+    private static final Pattern PAYMENT_RECEIPT_DOWNLOAD_PATTERN = Pattern.compile("^/payments/(\\d+)/receipt/download$");
 
     private final transient AdminUserService adminUserService;
     private final transient ApplicationService applicationService;
     private final transient DocumentService documentService;
+    private final transient PaymentService paymentService;
+    private final transient PaymentReceiptService paymentReceiptService;
 
     public AdminController() {
-        this(new AdminUserServiceImpl(), new ApplicationServiceImpl(), new DocumentServiceImpl());
+        this(
+                new AdminUserServiceImpl(),
+                new ApplicationServiceImpl(),
+                new DocumentServiceImpl(),
+                new PaymentServiceImpl(),
+                new PaymentReceiptServiceImpl()
+        );
     }
 
     public AdminController(AdminUserService adminUserService) {
-        this(adminUserService, new ApplicationServiceImpl(), new DocumentServiceImpl());
+        this(
+                adminUserService,
+                new ApplicationServiceImpl(),
+                new DocumentServiceImpl(),
+                new PaymentServiceImpl(),
+                new PaymentReceiptServiceImpl()
+        );
     }
 
     public AdminController(AdminUserService adminUserService,
                            ApplicationService applicationService,
                            DocumentService documentService) {
+        this(
+                adminUserService,
+                applicationService,
+                documentService,
+                new PaymentServiceImpl(),
+                new PaymentReceiptServiceImpl()
+        );
+    }
+
+    public AdminController(AdminUserService adminUserService,
+                           ApplicationService applicationService,
+                           DocumentService documentService,
+                           PaymentService paymentService,
+                           PaymentReceiptService paymentReceiptService) {
         this.adminUserService = adminUserService;
         this.applicationService = applicationService;
         this.documentService = documentService;
+        this.paymentService = paymentService;
+        this.paymentReceiptService = paymentReceiptService;
     }
 
     @Override
@@ -161,9 +203,50 @@ public class AdminController extends HttpServlet {
                 return;
             }
 
+            if ("/payments".equals(subPath)) {
+                int page = ControllerSupport.parsePositiveInt(req.getParameter("page"), 1, "page");
+                int pageSize = ControllerSupport.parsePositiveInt(req.getParameter("pageSize"), 10, "pageSize");
+                String search = req.getParameter("search");
+                String status = req.getParameter("status");
+                String dateFrom = req.getParameter("dateFrom");
+                String dateTo = req.getParameter("dateTo");
+                Long studentId = ControllerSupport.parseOptionalLongParam(req.getParameter("studentId"), "studentId");
+                Long applicationId = ControllerSupport.parseOptionalLongParam(req.getParameter("applicationId"), "applicationId");
+                Map<String, Object> result = paymentService.listStaffPayments(
+                        principal, search, status, dateFrom, dateTo, studentId, applicationId, page, pageSize);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK, ApiResponse.ok(result));
+                return;
+            }
+
+            Matcher payReceiptDlMatcher = PAYMENT_RECEIPT_DOWNLOAD_PATTERN.matcher(subPath);
+            if (payReceiptDlMatcher.matches()) {
+                long paymentId = ControllerSupport.parsePathId(payReceiptDlMatcher.group(1));
+                PaymentReceiptResponse receipt = paymentReceiptService.getAuthorizedReceipt(principal, paymentId);
+                String html = paymentReceiptService.renderReceiptHtml(receipt);
+                ControllerSupport.writeHtmlReceiptDownload(resp, receipt.getReceiptNumber(), html);
+                return;
+            }
+
+            Matcher payReceiptMatcher = PAYMENT_RECEIPT_PATTERN.matcher(subPath);
+            if (payReceiptMatcher.matches()) {
+                long paymentId = ControllerSupport.parsePathId(payReceiptMatcher.group(1));
+                PaymentReceiptResponse receipt = paymentReceiptService.getAuthorizedReceipt(principal, paymentId);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK, ApiResponse.ok(receipt));
+                return;
+            }
+
+            Matcher payIdMatcher = PAYMENT_ID_PATTERN.matcher(subPath);
+            if (payIdMatcher.matches()) {
+                long paymentId = ControllerSupport.parsePathId(payIdMatcher.group(1));
+                PaymentDetailResponse detail = paymentService.getStaffPaymentDetail(principal, paymentId);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK, ApiResponse.ok(detail));
+                return;
+            }
+
             JsonUtil.writeJson(resp, HttpServletResponse.SC_NOT_FOUND,
                     ApiResponse.error("NOT_FOUND", "Admin endpoint not found."));
-        } catch (ValidationException | ForbiddenException | ResourceNotFoundException | AuthenticationException ex) {
+        } catch (ValidationException | ForbiddenException | ResourceNotFoundException | AuthenticationException
+                | PaymentConflictException | PaymentGatewayException ex) {
             ControllerSupport.writeDomainError(resp, ex);
         } catch (SQLException ex) {
             LOGGER.log(Level.SEVERE, "Database error handling admin GET request", ex);
@@ -206,9 +289,19 @@ public class AdminController extends HttpServlet {
                 return;
             }
 
+            Matcher payVerifyMatcher = PAYMENT_VERIFY_PATTERN.matcher(subPath);
+            if (payVerifyMatcher.matches()) {
+                long paymentId = ControllerSupport.parsePathId(payVerifyMatcher.group(1));
+                PaymentDetailResponse verified = paymentService.verifyPendingPayment(principal, paymentId);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
+                        ApiResponse.ok("Gateway verification check completed.", verified));
+                return;
+            }
+
             JsonUtil.writeJson(resp, HttpServletResponse.SC_NOT_FOUND,
                     ApiResponse.error("NOT_FOUND", "Admin endpoint not found."));
-        } catch (ValidationException | ForbiddenException | ResourceNotFoundException | AuthenticationException ex) {
+        } catch (ValidationException | ForbiddenException | ResourceNotFoundException | AuthenticationException
+                | PaymentConflictException | PaymentGatewayException ex) {
             ControllerSupport.writeDomainError(resp, ex);
         } catch (DuplicateEmailException ex) {
             JsonUtil.writeJson(resp, HttpServletResponse.SC_CONFLICT,

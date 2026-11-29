@@ -5,6 +5,8 @@ import com.mafioso.dto.ApplicationDocumentResponse;
 import com.mafioso.dto.ApplicationResponse;
 import com.mafioso.dto.AssignedStudentSummaryResponse;
 import com.mafioso.dto.PagedResponse;
+import com.mafioso.dto.PaymentDetailResponse;
+import com.mafioso.dto.PaymentReceiptResponse;
 import com.mafioso.dto.ReviewDocumentRequest;
 import com.mafioso.dto.UpdateApplicationStatusRequest;
 import com.mafioso.model.AuthenticatedUser;
@@ -14,6 +16,12 @@ import com.mafioso.service.AuthenticationException;
 import com.mafioso.service.DocumentService;
 import com.mafioso.service.DocumentServiceImpl;
 import com.mafioso.service.ForbiddenException;
+import com.mafioso.service.PaymentConflictException;
+import com.mafioso.service.PaymentGatewayException;
+import com.mafioso.service.PaymentReceiptService;
+import com.mafioso.service.PaymentReceiptServiceImpl;
+import com.mafioso.service.PaymentService;
+import com.mafioso.service.PaymentServiceImpl;
 import com.mafioso.service.ResourceNotFoundException;
 import com.mafioso.service.ValidationException;
 import com.mafioso.util.JsonUtil;
@@ -46,17 +54,36 @@ public class ConsultantController extends HttpServlet {
     private static final Pattern APPLICATION_ID_PATTERN = Pattern.compile("^/applications/(\\d+)$");
     private static final Pattern APPLICATION_STATUS_PATTERN = Pattern.compile("^/applications/(\\d+)/status$");
     private static final Pattern DOCUMENT_REVIEW_PATTERN = Pattern.compile("^/documents/(\\d+)/review$");
+    private static final Pattern PAYMENT_ID_PATTERN = Pattern.compile("^/payments/(\\d+)$");
+    private static final Pattern PAYMENT_RECEIPT_PATTERN = Pattern.compile("^/payments/(\\d+)/receipt$");
+    private static final Pattern PAYMENT_RECEIPT_DOWNLOAD_PATTERN = Pattern.compile("^/payments/(\\d+)/receipt/download$");
 
     private final transient ApplicationService applicationService;
     private final transient DocumentService documentService;
+    private final transient PaymentService paymentService;
+    private final transient PaymentReceiptService paymentReceiptService;
 
     public ConsultantController() {
-        this(new ApplicationServiceImpl(), new DocumentServiceImpl());
+        this(
+                new ApplicationServiceImpl(),
+                new DocumentServiceImpl(),
+                new PaymentServiceImpl(),
+                new PaymentReceiptServiceImpl()
+        );
     }
 
     public ConsultantController(ApplicationService applicationService, DocumentService documentService) {
+        this(applicationService, documentService, new PaymentServiceImpl(), new PaymentReceiptServiceImpl());
+    }
+
+    public ConsultantController(ApplicationService applicationService,
+                                DocumentService documentService,
+                                PaymentService paymentService,
+                                PaymentReceiptService paymentReceiptService) {
         this.applicationService = applicationService;
         this.documentService = documentService;
+        this.paymentService = paymentService;
+        this.paymentReceiptService = paymentReceiptService;
     }
 
     @Override
@@ -132,9 +159,50 @@ public class ConsultantController extends HttpServlet {
                 return;
             }
 
+            if ("/payments".equals(subPath)) {
+                int page = ControllerSupport.parsePositiveInt(req.getParameter("page"), 1, "page");
+                int pageSize = ControllerSupport.parsePositiveInt(req.getParameter("pageSize"), 10, "pageSize");
+                String search = req.getParameter("search");
+                String status = req.getParameter("status");
+                String dateFrom = req.getParameter("dateFrom");
+                String dateTo = req.getParameter("dateTo");
+                Long studentId = ControllerSupport.parseOptionalLongParam(req.getParameter("studentId"), "studentId");
+                Long applicationId = ControllerSupport.parseOptionalLongParam(req.getParameter("applicationId"), "applicationId");
+                Map<String, Object> result = paymentService.listStaffPayments(
+                        principal, search, status, dateFrom, dateTo, studentId, applicationId, page, pageSize);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK, ApiResponse.ok(result));
+                return;
+            }
+
+            Matcher payReceiptDlMatcher = PAYMENT_RECEIPT_DOWNLOAD_PATTERN.matcher(subPath);
+            if (payReceiptDlMatcher.matches()) {
+                long paymentId = ControllerSupport.parsePathId(payReceiptDlMatcher.group(1));
+                PaymentReceiptResponse receipt = paymentReceiptService.getAuthorizedReceipt(principal, paymentId);
+                String html = paymentReceiptService.renderReceiptHtml(receipt);
+                ControllerSupport.writeHtmlReceiptDownload(resp, receipt.getReceiptNumber(), html);
+                return;
+            }
+
+            Matcher payReceiptMatcher = PAYMENT_RECEIPT_PATTERN.matcher(subPath);
+            if (payReceiptMatcher.matches()) {
+                long paymentId = ControllerSupport.parsePathId(payReceiptMatcher.group(1));
+                PaymentReceiptResponse receipt = paymentReceiptService.getAuthorizedReceipt(principal, paymentId);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK, ApiResponse.ok(receipt));
+                return;
+            }
+
+            Matcher payIdMatcher = PAYMENT_ID_PATTERN.matcher(subPath);
+            if (payIdMatcher.matches()) {
+                long paymentId = ControllerSupport.parsePathId(payIdMatcher.group(1));
+                PaymentDetailResponse detail = paymentService.getStaffPaymentDetail(principal, paymentId);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK, ApiResponse.ok(detail));
+                return;
+            }
+
             JsonUtil.writeJson(resp, HttpServletResponse.SC_NOT_FOUND,
                     ApiResponse.error("NOT_FOUND", "Consultant endpoint not found."));
-        } catch (ValidationException | ForbiddenException | ResourceNotFoundException | AuthenticationException ex) {
+        } catch (ValidationException | ForbiddenException | ResourceNotFoundException | AuthenticationException
+                | PaymentConflictException | PaymentGatewayException ex) {
             ControllerSupport.writeDomainError(resp, ex);
         } catch (SQLException ex) {
             LOGGER.log(Level.SEVERE, "Database error handling consultant GET request", ex);

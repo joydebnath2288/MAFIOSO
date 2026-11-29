@@ -50,6 +50,12 @@ public final class DatabaseMigrationRunner {
                     "Milestone 4 consultancy workflow and student application management",
                     "V003__consultancy_workflow_schema.sql",
                     "/db/migrations/V003__consultancy_workflow_schema.sql"
+            ),
+            new MigrationSpec(
+                    "V004",
+                    "Milestone 5 SSLCOMMERZ payment integration and transaction audit",
+                    "V004__payments_schema.sql",
+                    "/db/migrations/V004__payments_schema.sql"
             )
     ));
 

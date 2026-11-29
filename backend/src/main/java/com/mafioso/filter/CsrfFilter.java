@@ -1,6 +1,7 @@
 package com.mafioso.filter;
 
 import com.mafioso.dto.ApiResponse;
+import com.mafioso.security.AuthorizationPolicy;
 import com.mafioso.util.CsrfTokenUtil;
 import com.mafioso.util.JsonUtil;
 
@@ -57,6 +58,12 @@ public class CsrfFilter implements Filter {
                     HttpServletResponse.SC_METHOD_NOT_ALLOWED,
                     ApiResponse.error("METHOD_NOT_ALLOWED", "HTTP method is not supported.")
             );
+            return;
+        }
+
+        String path = AuthenticationFilter.extractApplicationPath(httpReq);
+        if (AuthorizationPolicy.isCsrfExemptEndpoint(path, method)) {
+            chain.doFilter(request, response);
             return;
         }
 

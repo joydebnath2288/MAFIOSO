@@ -4,6 +4,8 @@ import com.mafioso.dto.ApiResponse;
 import com.mafioso.model.AuthenticatedUser;
 import com.mafioso.service.AuthenticationException;
 import com.mafioso.service.ForbiddenException;
+import com.mafioso.service.PaymentConflictException;
+import com.mafioso.service.PaymentGatewayException;
 import com.mafioso.service.ResourceNotFoundException;
 import com.mafioso.service.ValidationException;
 import com.mafioso.util.JsonUtil;
@@ -140,8 +142,49 @@ final class ControllerSupport {
         } else if (ex instanceof AuthenticationException) {
             JsonUtil.writeJson(resp, HttpServletResponse.SC_UNAUTHORIZED,
                     ApiResponse.error("UNAUTHORIZED", ex.getMessage()));
+        } else if (ex instanceof PaymentConflictException) {
+            JsonUtil.writeJson(resp, HttpServletResponse.SC_CONFLICT,
+                    ApiResponse.error("PAYMENT_CONFLICT", ex.getMessage()));
+        } else if (ex instanceof PaymentGatewayException) {
+            JsonUtil.writeJson(resp, HttpServletResponse.SC_BAD_GATEWAY,
+                    ApiResponse.error("GATEWAY_ERROR", ex.getMessage()));
         } else {
             throw ex;
         }
+    }
+
+    static String resolveFallbackBaseUrl(HttpServletRequest req) {
+        String forwardedProto = req.getHeader("X-Forwarded-Proto");
+        String scheme = (forwardedProto != null && !forwardedProto.trim().isEmpty())
+                ? forwardedProto.split(",")[0].trim()
+                : req.getScheme();
+
+        String forwardedHost = req.getHeader("X-Forwarded-Host");
+        String host = (forwardedHost != null && !forwardedHost.trim().isEmpty())
+                ? forwardedHost.split(",")[0].trim()
+                : req.getHeader("Host");
+
+        if (host != null && !host.trim().isEmpty()) {
+            return scheme + "://" + host.trim();
+        }
+        int port = req.getServerPort();
+        boolean standardPort = ("http".equalsIgnoreCase(scheme) && port == 80)
+                || ("https".equalsIgnoreCase(scheme) && port == 443);
+        return scheme + "://" + req.getServerName() + (standardPort ? "" : ":" + port);
+    }
+
+    static void writeHtmlReceiptDownload(HttpServletResponse resp,
+                                         String receiptNumber,
+                                         String html) throws IOException {
+        String safeName = (receiptNumber == null ? "receipt" : receiptNumber.replaceAll("[^A-Za-z0-9\\-_]", ""))
+                + ".html";
+        resp.setStatus(HttpServletResponse.SC_OK);
+        resp.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        resp.setContentType("text/html; charset=UTF-8");
+        resp.setHeader("Content-Disposition", "attachment; filename=\"MAFIOSO-" + safeName + "\"");
+        resp.setHeader("X-Content-Type-Options", "nosniff");
+        resp.setHeader("Cache-Control", "no-store");
+        resp.getWriter().write(html);
+        resp.getWriter().flush();
     }
 }

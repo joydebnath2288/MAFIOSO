@@ -61,6 +61,21 @@ public class SecurityFiltersTest {
         MockResponse okResp = new MockResponse();
         filter.doFilter(mockRequest("POST", "/api/v1/auth/login", session, token), okResp.asHttpResponse(), chain);
         assertTrue(passed.get());
+
+        // Student payment initiation without CSRF -> 403
+        AtomicBoolean paymentInitPassed = new AtomicBoolean(false);
+        MockResponse payInitResp = new MockResponse();
+        filter.doFilter(mockRequest("POST", "/api/v1/student/payments/initiate", session, null),
+                payInitResp.asHttpResponse(), (r, s) -> paymentInitPassed.set(true));
+        assertFalse(paymentInitPassed.get());
+        assertEquals(403, payInitResp.status.get());
+
+        // SSLCOMMERZ IPN callback without CSRF -> allowed through to controller
+        AtomicBoolean ipnPassed = new AtomicBoolean(false);
+        MockResponse ipnResp = new MockResponse();
+        filter.doFilter(mockRequest("POST", "/api/v1/payments/sslcommerz/ipn", null, null),
+                ipnResp.asHttpResponse(), (r, s) -> ipnPassed.set(true));
+        assertTrue(ipnPassed.get());
     }
 
     @Test
