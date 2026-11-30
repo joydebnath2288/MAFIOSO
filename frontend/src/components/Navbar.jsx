@@ -13,6 +13,7 @@ function getNavItemsForUser(user) {
       { to: '/about', label: 'About', end: false },
       { to: '/services', label: 'Services', end: false },
       { to: '/study-in-uk', label: 'Study in UK', end: false },
+      { to: '/universities', label: 'Universities', end: false },
       { to: '/scholarships', label: 'Scholarships', end: false },
       { to: '/contact', label: 'Contact', end: false },
     ];

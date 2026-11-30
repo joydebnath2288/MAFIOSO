@@ -272,7 +272,11 @@ export function StudyInUkPage() {
             </div>
           </div>
 
-          <div style={{ marginTop: '48px', textAlign: 'center' }}>
+          <div style={{ marginTop: '48px', display: 'flex', justifyContent: 'center', gap: '12px', flexWrap: 'wrap' }}>
+            <Link to="/universities" className="btn btn-secondary">
+              <BuildingIcon />
+              <span>Browse UK Universities & Courses</span>
+            </Link>
             <Link to="/register" className="btn btn-primary">
               <span>Start Your UK Admissions Plan</span>
               <ArrowRightIcon />

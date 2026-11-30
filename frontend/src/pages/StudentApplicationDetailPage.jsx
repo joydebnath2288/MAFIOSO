@@ -10,6 +10,7 @@ import { NoticeBanner } from '../components/NoticeBanner';
 import { PaymentDetailModal } from '../components/PaymentDetailModal';
 import { formatMoney, PaymentReceiptModal } from '../components/PaymentReceiptModal';
 import { StatusBadge } from '../components/StatusBadge';
+import { VisaChecklistPanel } from '../components/VisaChecklistPanel';
 import {
   fetchStudentPaymentDetail,
   fetchStudentPaymentReceipt,
@@ -298,6 +299,16 @@ export function StudentApplicationDetailPage() {
               fixedApplicationId={app.id}
               onUpload={handleDocumentUpload}
             />
+          </section>
+
+          <section className="section-card">
+            <div>
+              <h2 className="health-card-title">UK Student Visa Checklist</h2>
+              <div className="health-card-endpoint">
+                Track required GOV.UK Student Visa items and advisor verification for {app.referenceNumber}
+              </div>
+            </div>
+            <VisaChecklistPanel applicationId={app.id} role="STUDENT" />
           </section>
 
           <section className="section-card">

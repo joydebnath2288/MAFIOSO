@@ -5,6 +5,8 @@ import { DashboardSidebar } from '../components/DashboardSidebar';
 import { EmptyState } from '../components/EmptyState';
 import {
   ArrowRightIcon,
+  AwardIcon,
+  BuildingIcon,
   CalendarIcon,
   ClockIcon,
   CreditCardIcon,
@@ -12,7 +14,9 @@ import {
   FolderIcon,
   GraduationCapIcon,
   HelpCircleIcon,
+  HomeIcon,
   MessageSquareIcon,
+  PassportIcon,
   PlusIcon,
   UserIcon,
   UsersIcon,
@@ -97,6 +101,36 @@ export function StudentDashboardPage() {
           label: 'Live Chat',
           icon: MessageSquareIcon,
           badgeCount: totalUnreadCount,
+        },
+      ],
+    },
+    {
+      title: 'UK study services',
+      items: [
+        {
+          to: '/universities',
+          label: 'UK Universities',
+          icon: BuildingIcon,
+        },
+        {
+          to: '/student/scholarships',
+          label: 'Scholarship Finder',
+          icon: AwardIcon,
+        },
+        {
+          to: '/student/visa-checklist',
+          label: 'Visa Checklist',
+          icon: PassportIcon,
+        },
+        {
+          to: '/student/accommodation',
+          label: 'Accommodation',
+          icon: HomeIcon,
+        },
+        {
+          to: '/student/consultations',
+          label: 'Consultations',
+          icon: CalendarIcon,
         },
       ],
     },

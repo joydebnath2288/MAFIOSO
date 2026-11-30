@@ -48,3 +48,42 @@ export function reviewConsultantDocument(documentId, { reviewStatus, reviewNote 
     body: { reviewStatus, reviewNote: reviewNote || null },
   });
 }
+
+export function fetchConsultantVisaChecklist(applicationId) {
+  return requestJson(`/api/v1/consultant/applications/${applicationId}/visa-checklist`, { method: 'GET' });
+}
+
+export function updateConsultantVisaChecklistItem(applicationId, itemId, { status, consultantNotes = '' }) {
+  return requestJson(`/api/v1/consultant/applications/${applicationId}/visa-checklist/${itemId}`, {
+    method: 'PUT',
+    body: {
+      status,
+      consultantNotes: consultantNotes || null,
+    },
+  });
+}
+
+export function fetchConsultantConsultations({
+  search = '',
+  status = 'ALL',
+  dateFrom = '',
+  dateTo = '',
+  page = 1,
+  size = 10,
+} = {}) {
+  const params = new URLSearchParams();
+  if (search && search.trim()) params.set('search', search.trim());
+  if (status && status !== 'ALL') params.set('status', status);
+  if (dateFrom) params.set('dateFrom', dateFrom);
+  if (dateTo) params.set('dateTo', dateTo);
+  params.set('page', String(page));
+  params.set('size', String(size));
+  return requestJson(`/api/v1/consultant/consultations?${params.toString()}`, { method: 'GET' });
+}
+
+export function updateConsultantConsultation(consultationId, payload) {
+  return requestJson(`/api/v1/consultant/consultations/${consultationId}`, {
+    method: 'PUT',
+    body: payload,
+  });
+}

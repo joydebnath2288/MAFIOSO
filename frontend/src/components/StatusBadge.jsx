@@ -1,36 +1,45 @@
 const STATUS_CONFIG = {
-  ACTIVE: { cls: 'status-pill-up', label: 'ACTIVE' },
-  APPROVED: { cls: 'status-pill-up', label: 'APPROVED' },
-  COMPLETED: { cls: 'status-pill-up', label: 'COMPLETED' },
-  SUCCESS: { cls: 'status-pill-up', label: 'SUCCESS' },
-  PAID: { cls: 'status-pill-up', label: 'PAID' },
-  VALID: { cls: 'status-pill-up', label: 'VALID' },
-  VALIDATED: { cls: 'status-pill-up', label: 'VALIDATED' },
+  ACTIVE: { cls: 'status-pill-up', label: 'Active' },
+  APPROVED: { cls: 'status-pill-up', label: 'Approved' },
+  COMPLETED: { cls: 'status-pill-up', label: 'Completed' },
+  CONFIRMED: { cls: 'status-pill-up', label: 'Confirmed' },
+  VERIFIED: { cls: 'status-pill-up', label: 'Verified' },
+  SUCCESS: { cls: 'status-pill-up', label: 'Success' },
+  PAID: { cls: 'status-pill-up', label: 'Paid' },
+  VALID: { cls: 'status-pill-up', label: 'Valid' },
+  VALIDATED: { cls: 'status-pill-up', label: 'Validated' },
 
-  DISABLED: { cls: 'status-pill-down', label: 'DISABLED' },
-  SUSPENDED: { cls: 'status-pill-down', label: 'SUSPENDED' },
-  REJECTED: { cls: 'status-pill-down', label: 'REJECTED' },
-  CANCELLED: { cls: 'status-pill-down', label: 'CANCELLED' },
-  FAILED: { cls: 'status-pill-down', label: 'FAILED' },
-  INVALID: { cls: 'status-pill-down', label: 'INVALID' },
-  AMOUNT_MISMATCH: { cls: 'status-pill-down', label: 'AMOUNT MISMATCH' },
-  CURRENCY_MISMATCH: { cls: 'status-pill-down', label: 'CURRENCY MISMATCH' },
-  TRANSACTION_MISMATCH: { cls: 'status-pill-down', label: 'TX MISMATCH' },
+  INACTIVE: { cls: 'status-pill-down', label: 'Inactive' },
+  DISABLED: { cls: 'status-pill-down', label: 'Disabled' },
+  SUSPENDED: { cls: 'status-pill-down', label: 'Suspended' },
+  REJECTED: { cls: 'status-pill-down', label: 'Rejected' },
+  CANCELLED: { cls: 'status-pill-down', label: 'Cancelled' },
+  FAILED: { cls: 'status-pill-down', label: 'Failed' },
+  INVALID: { cls: 'status-pill-down', label: 'Invalid' },
+  AMOUNT_MISMATCH: { cls: 'status-pill-down', label: 'Amount Mismatch' },
+  CURRENCY_MISMATCH: { cls: 'status-pill-down', label: 'Currency Mismatch' },
+  TRANSACTION_MISMATCH: { cls: 'status-pill-down', label: 'Tx Mismatch' },
 
-  SUBMITTED: { cls: 'status-pill-accent', label: 'SUBMITTED' },
-  ASSIGNED: { cls: 'status-pill-accent', label: 'ASSIGNED' },
-  IN_PROGRESS: { cls: 'status-pill-accent', label: 'IN PROGRESS' },
-  UNDER_REVIEW: { cls: 'status-pill-accent', label: 'UNDER REVIEW' },
-  DOCUMENTS_REVIEW: { cls: 'status-pill-accent', label: 'DOCUMENTS REVIEW' },
-  AVAILABLE: { cls: 'status-pill-accent', label: 'AVAILABLE' },
+  SUBMITTED: { cls: 'status-pill-accent', label: 'Submitted' },
+  ASSIGNED: { cls: 'status-pill-accent', label: 'Assigned' },
+  IN_PROGRESS: { cls: 'status-pill-accent', label: 'In Progress' },
+  UNDER_REVIEW: { cls: 'status-pill-accent', label: 'Under Review' },
+  DOCUMENTS_REVIEW: { cls: 'status-pill-accent', label: 'Documents Review' },
+  AVAILABLE: { cls: 'status-pill-accent', label: 'Available' },
+  REQUESTED: { cls: 'status-pill-accent', label: 'Requested' },
 
-  DOCUMENTS_PENDING: { cls: 'status-pill-pending', label: 'DOCUMENTS PENDING' },
-  PENDING: { cls: 'status-pill-pending', label: 'PENDING' },
-  UNVERIFIED: { cls: 'status-pill-pending', label: 'UNVERIFIED' },
+  DOCUMENTS_PENDING: { cls: 'status-pill-pending', label: 'Documents Pending' },
+  PENDING: { cls: 'status-pill-pending', label: 'Pending' },
+  RESCHEDULED: { cls: 'status-pill-pending', label: 'Rescheduled' },
+  UNVERIFIED: { cls: 'status-pill-pending', label: 'Unverified' },
+  NOT_APPLICABLE: { cls: 'status-pill-muted', label: 'Not Applicable' },
 };
 
 export function StatusBadge({ status }) {
   const normalized = (status || 'UNKNOWN').toUpperCase();
-  const cfg = STATUS_CONFIG[normalized] || { cls: 'status-pill-pending', label: normalized.replace(/_/g, ' ') };
+  const cfg = STATUS_CONFIG[normalized] || {
+    cls: 'status-pill-pending',
+    label: normalized.replace(/_/g, ' '),
+  };
   return <span className={`status-pill ${cfg.cls}`}>{cfg.label}</span>;
 }

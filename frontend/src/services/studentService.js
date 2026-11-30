@@ -98,3 +98,58 @@ export async function uploadStudentDocument({ file, category, applicationId = nu
     };
   }
 }
+
+export function fetchStudentVisaChecklist(applicationId) {
+  return requestJson(`/api/v1/student/applications/${applicationId}/visa-checklist`, { method: 'GET' });
+}
+
+export function updateStudentVisaChecklistItem(applicationId, itemId, { status, studentNotes = '' }) {
+  return requestJson(`/api/v1/student/applications/${applicationId}/visa-checklist/${itemId}`, {
+    method: 'PUT',
+    body: {
+      status,
+      studentNotes: studentNotes || null,
+    },
+  });
+}
+
+export function fetchStudentAccommodationCities() {
+  return requestJson('/api/v1/student/accommodation-guides/cities', { method: 'GET' });
+}
+
+export function fetchStudentAccommodationGuides({
+  search = '',
+  city = 'ALL',
+  type = 'ALL',
+  page = 1,
+  size = 12,
+} = {}) {
+  const params = new URLSearchParams();
+  if (search && search.trim()) params.set('search', search.trim());
+  if (city && city !== 'ALL') params.set('city', city);
+  if (type && type !== 'ALL') params.set('type', type);
+  params.set('page', String(page));
+  params.set('size', String(size));
+  return requestJson(`/api/v1/student/accommodation-guides?${params.toString()}`, { method: 'GET' });
+}
+
+export function fetchStudentConsultations({ status = 'ALL', page = 1, size = 10 } = {}) {
+  const params = new URLSearchParams();
+  if (status && status !== 'ALL') params.set('status', status);
+  params.set('page', String(page));
+  params.set('size', String(size));
+  return requestJson(`/api/v1/student/consultations?${params.toString()}`, { method: 'GET' });
+}
+
+export function bookStudentConsultation(payload) {
+  return requestJson('/api/v1/student/consultations', {
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function cancelStudentConsultation(consultationId) {
+  return requestJson(`/api/v1/student/consultations/${consultationId}/cancel`, {
+    method: 'PUT',
+  });
+}

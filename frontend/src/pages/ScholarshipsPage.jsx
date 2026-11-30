@@ -1,17 +1,16 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { ScholarshipFinderView } from '../components/ScholarshipFinderView';
 import {
   ArrowRightIcon,
-  AwardIcon,
   BookOpenIcon,
-  CheckCircleIcon,
   FileTextIcon,
   ShieldIcon,
 } from '../components/Icons';
 
 export function ScholarshipsPage() {
   useEffect(() => {
-    document.title = 'Scholarship Guidance — MAFIOSO UK Education';
+    document.title = 'UK Scholarships & Funding — MAFIOSO';
   }, []);
 
   return (
@@ -21,26 +20,21 @@ export function ScholarshipsPage() {
         <div className="container">
           <div className="section-lead">
             <div className="section-kicker">
-              <span className="badge-gold">UK Funding Guidance</span>
+              <span className="badge-gold">UK Funding Directory</span>
             </div>
-            <h1 className="section-heading">Scholarship Guidance for UK Studies</h1>
+            <h1 className="section-heading">UK Scholarships & Funding Guidance</h1>
             <p className="section-description">
-              Pursuing higher education in the United Kingdom is a significant investment. MAFIOSO
-              helps students from Bangladesh identify eligible funding categories, evaluate
-              admissions criteria, and prepare competitive scholarship applications.
+              Explore verified UK university scholarships, international tuition discounts, and
+              national fellowships curated for students from Bangladesh. All listings link directly
+              to official awarding bodies.
             </p>
           </div>
         </div>
       </section>
 
-      {/* Directory Notice Badge */}
-      <section className="container" style={{ marginBottom: '32px' }}>
-        <div className="notice-banner notice-banner-info" role="status">
-          <span style={{ fontWeight: 600 }}>Directory Notice:</span> A comprehensive, searchable
-          university and scholarship directory will be launched in an upcoming milestone. Current
-          services focus on individualized student profile assessment and scholarship application
-          preparation.
-        </div>
+      {/* Live Backend Scholarship Directory */}
+      <section className="container" style={{ marginBottom: '48px' }}>
+        <ScholarshipFinderView showResetLink />
       </section>
 
       {/* Types of Funding Opportunities */}

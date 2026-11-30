@@ -7,10 +7,15 @@ import { EmptyState } from '../components/EmptyState';
 import {
   ActivityIcon,
   ArrowRightIcon,
+  AwardIcon,
+  BuildingIcon,
+  CalendarIcon,
   CreditCardIcon,
   FileTextIcon,
   GraduationCapIcon,
+  HomeIcon,
   MessageSquareIcon,
+  PassportIcon,
   ServerIcon,
   ShieldIcon,
   UserIcon,
@@ -119,6 +124,36 @@ export function StaffDashboardPage() {
           label: 'Chat Oversight',
           icon: MessageSquareIcon,
         },
+      ],
+    },
+    {
+      title: 'UK study services',
+      items: [
+        {
+          to: '/staff/uk-directory',
+          label: 'Universities & Courses',
+          icon: BuildingIcon,
+        },
+        {
+          to: '/staff/scholarships',
+          label: 'Scholarships',
+          icon: AwardIcon,
+        },
+        {
+          to: '/staff/visa-checklists',
+          label: 'Visa Checklists',
+          icon: PassportIcon,
+        },
+        {
+          to: '/staff/accommodation',
+          label: 'Accommodation',
+          icon: HomeIcon,
+        },
+        {
+          to: '/staff/consultations',
+          label: 'Consultations',
+          icon: CalendarIcon,
+        },
         {
           to: '/health',
           label: 'System Health',
@@ -155,6 +190,11 @@ export function StaffDashboardPage() {
           to: '/staff/applications',
           label: 'Assigned Applications',
           icon: FileTextIcon,
+        },
+        {
+          to: '/staff/consultations',
+          label: 'Consultations',
+          icon: CalendarIcon,
         },
         {
           to: '/staff/payments',

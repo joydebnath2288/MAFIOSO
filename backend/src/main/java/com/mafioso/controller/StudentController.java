@@ -1,9 +1,14 @@
 package com.mafioso.controller;
 
+import com.mafioso.dto.AccommodationGuideResponse;
 import com.mafioso.dto.ApiResponse;
 import com.mafioso.dto.ApplicationDocumentResponse;
 import com.mafioso.dto.ApplicationResponse;
+import com.mafioso.dto.ApplicationVisaChecklistItemResponse;
+import com.mafioso.dto.ApplicationVisaChecklistResponse;
+import com.mafioso.dto.ConsultationResponse;
 import com.mafioso.dto.CreateApplicationRequest;
+import com.mafioso.dto.CreateConsultationRequest;
 import com.mafioso.dto.FeeScheduleItemResponse;
 import com.mafioso.dto.InitiatePaymentRequest;
 import com.mafioso.dto.PagedResponse;
@@ -13,13 +18,19 @@ import com.mafioso.dto.PaymentReceiptResponse;
 import com.mafioso.dto.PaymentResponse;
 import com.mafioso.dto.StudentProfileRequest;
 import com.mafioso.dto.StudentProfileResponse;
+import com.mafioso.dto.UpdateVisaChecklistItemRequest;
 import com.mafioso.dto.UserResponse;
 import com.mafioso.model.AuthenticatedUser;
+import com.mafioso.service.AccommodationGuideService;
+import com.mafioso.service.AccommodationGuideServiceImpl;
 import com.mafioso.service.ApplicationService;
 import com.mafioso.service.ApplicationServiceImpl;
 import com.mafioso.service.AuthService;
 import com.mafioso.service.AuthServiceImpl;
 import com.mafioso.service.AuthenticationException;
+import com.mafioso.service.ConflictException;
+import com.mafioso.service.ConsultationService;
+import com.mafioso.service.ConsultationServiceImpl;
 import com.mafioso.service.DocumentService;
 import com.mafioso.service.DocumentServiceImpl;
 import com.mafioso.service.ForbiddenException;
@@ -33,6 +44,8 @@ import com.mafioso.service.ResourceNotFoundException;
 import com.mafioso.service.StudentProfileService;
 import com.mafioso.service.StudentProfileServiceImpl;
 import com.mafioso.service.ValidationException;
+import com.mafioso.service.VisaChecklistService;
+import com.mafioso.service.VisaChecklistServiceImpl;
 import com.mafioso.util.JsonUtil;
 
 import javax.servlet.ServletException;
@@ -67,6 +80,10 @@ public class StudentController extends HttpServlet {
 
     private static final Pattern APPLICATION_ID_PATTERN = Pattern.compile("^/applications/(\\d+)$");
     private static final Pattern APPLICATION_DOCS_PATTERN = Pattern.compile("^/applications/(\\d+)/documents$");
+    private static final Pattern APPLICATION_VISA_PATTERN = Pattern.compile("^/applications/(\\d+)/visa-checklist$");
+    private static final Pattern APPLICATION_VISA_ITEM_PATTERN =
+            Pattern.compile("^/applications/(\\d+)/visa-checklist/(\\d+)$");
+    private static final Pattern CONSULTATION_CANCEL_PATTERN = Pattern.compile("^/consultations/(\\d+)/cancel$");
     private static final Pattern PAYMENT_ID_PATTERN = Pattern.compile("^/payments/(\\d+)$");
     private static final Pattern PAYMENT_BY_TX_PATTERN = Pattern.compile("^/payments/by-tx/([A-Za-z0-9\\-_]+)$");
     private static final Pattern PAYMENT_VERIFY_PATTERN = Pattern.compile("^/payments/(\\d+)/verify$");
@@ -79,6 +96,9 @@ public class StudentController extends HttpServlet {
     private final transient DocumentService documentService;
     private final transient PaymentService paymentService;
     private final transient PaymentReceiptService paymentReceiptService;
+    private final transient VisaChecklistService visaChecklistService;
+    private final transient AccommodationGuideService accommodationGuideService;
+    private final transient ConsultationService consultationService;
 
     public StudentController() {
         this(
@@ -87,7 +107,10 @@ public class StudentController extends HttpServlet {
                 new ApplicationServiceImpl(),
                 new DocumentServiceImpl(),
                 new PaymentServiceImpl(),
-                new PaymentReceiptServiceImpl()
+                new PaymentReceiptServiceImpl(),
+                new VisaChecklistServiceImpl(),
+                new AccommodationGuideServiceImpl(),
+                new ConsultationServiceImpl()
         );
     }
 
@@ -101,7 +124,10 @@ public class StudentController extends HttpServlet {
                 applicationService,
                 documentService,
                 new PaymentServiceImpl(),
-                new PaymentReceiptServiceImpl()
+                new PaymentReceiptServiceImpl(),
+                new VisaChecklistServiceImpl(),
+                new AccommodationGuideServiceImpl(),
+                new ConsultationServiceImpl()
         );
     }
 
@@ -111,12 +137,37 @@ public class StudentController extends HttpServlet {
                              DocumentService documentService,
                              PaymentService paymentService,
                              PaymentReceiptService paymentReceiptService) {
+        this(
+                authService,
+                profileService,
+                applicationService,
+                documentService,
+                paymentService,
+                paymentReceiptService,
+                new VisaChecklistServiceImpl(),
+                new AccommodationGuideServiceImpl(),
+                new ConsultationServiceImpl()
+        );
+    }
+
+    public StudentController(AuthService authService,
+                             StudentProfileService profileService,
+                             ApplicationService applicationService,
+                             DocumentService documentService,
+                             PaymentService paymentService,
+                             PaymentReceiptService paymentReceiptService,
+                             VisaChecklistService visaChecklistService,
+                             AccommodationGuideService accommodationGuideService,
+                             ConsultationService consultationService) {
         this.authService = authService;
         this.profileService = profileService;
         this.applicationService = applicationService;
         this.documentService = documentService;
         this.paymentService = paymentService;
         this.paymentReceiptService = paymentReceiptService;
+        this.visaChecklistService = visaChecklistService;
+        this.accommodationGuideService = accommodationGuideService;
+        this.consultationService = consultationService;
     }
 
     @Override
@@ -249,10 +300,48 @@ public class StudentController extends HttpServlet {
                 return;
             }
 
+            Matcher visaMatcher = APPLICATION_VISA_PATTERN.matcher(subPath);
+            if (visaMatcher.matches()) {
+                long applicationId = ControllerSupport.parsePathId(visaMatcher.group(1));
+                ApplicationVisaChecklistResponse checklist =
+                        visaChecklistService.getStudentApplicationChecklist(principal.getId(), applicationId);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK, ApiResponse.ok(checklist));
+                return;
+            }
+
+            if ("/accommodation-guides/cities".equals(subPath)) {
+                List<String> cities = accommodationGuideService.listActiveCities();
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
+                        ApiResponse.ok(Collections.singletonMap("cities", cities)));
+                return;
+            }
+
+            if ("/accommodation-guides".equals(subPath)) {
+                int page = ControllerSupport.parsePositiveInt(req.getParameter("page"), 1, "page");
+                int size = ControllerSupport.parsePageSizeParam(req, 12);
+                String search = req.getParameter("search");
+                String city = req.getParameter("city");
+                String type = req.getParameter("type");
+                PagedResponse<AccommodationGuideResponse> guides =
+                        accommodationGuideService.listActiveGuides(search, city, type, page, size);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK, ApiResponse.ok(guides));
+                return;
+            }
+
+            if ("/consultations".equals(subPath)) {
+                int page = ControllerSupport.parsePositiveInt(req.getParameter("page"), 1, "page");
+                int size = ControllerSupport.parsePageSizeParam(req, 10);
+                String status = req.getParameter("status");
+                PagedResponse<ConsultationResponse> consultations =
+                        consultationService.listStudentConsultations(principal.getId(), status, page, size);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK, ApiResponse.ok(consultations));
+                return;
+            }
+
             JsonUtil.writeJson(resp, HttpServletResponse.SC_NOT_FOUND,
                     ApiResponse.error("NOT_FOUND", "Student endpoint not found."));
         } catch (ValidationException | ForbiddenException | ResourceNotFoundException | AuthenticationException
-                | PaymentConflictException | PaymentGatewayException ex) {
+                | ConflictException | PaymentConflictException | PaymentGatewayException ex) {
             ControllerSupport.writeDomainError(resp, ex);
         } catch (SQLException ex) {
             LOGGER.log(Level.SEVERE, "Database error handling student GET request", ex);
@@ -325,10 +414,23 @@ public class StudentController extends HttpServlet {
                 return;
             }
 
+            if ("/consultations".equals(subPath)) {
+                CreateConsultationRequest request =
+                        ControllerSupport.readJsonOrBadRequest(req, resp, CreateConsultationRequest.class);
+                if (request == null) {
+                    return;
+                }
+                ConsultationResponse created =
+                        consultationService.bookStudentConsultation(principal.getId(), request);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_CREATED,
+                        ApiResponse.ok("Consultation request submitted.", created));
+                return;
+            }
+
             JsonUtil.writeJson(resp, HttpServletResponse.SC_NOT_FOUND,
                     ApiResponse.error("NOT_FOUND", "Student endpoint not found."));
         } catch (ValidationException | ForbiddenException | ResourceNotFoundException | AuthenticationException
-                | PaymentConflictException | PaymentGatewayException ex) {
+                | ConflictException | PaymentConflictException | PaymentGatewayException ex) {
             ControllerSupport.writeDomainError(resp, ex);
         } catch (SQLException ex) {
             LOGGER.log(Level.SEVERE, "Database error handling student POST request", ex);
@@ -345,36 +447,59 @@ public class StudentController extends HttpServlet {
         }
 
         String subPath = ControllerSupport.normalizeSubPath(req.getPathInfo());
-        if (!"/profile".equals(subPath)) {
+        try {
+            if ("/profile".equals(subPath)) {
+                StudentProfileRequest request =
+                        ControllerSupport.readJsonOrBadRequest(req, resp, StudentProfileRequest.class);
+                if (request == null) {
+                    return;
+                }
+                StudentProfileResponse updated = profileService.updateOwnProfile(principal.getId(), request);
+                UserResponse account = authService.getActiveUserProfile(principal.getId());
+                Map<String, Object> payload = new LinkedHashMap<String, Object>();
+                payload.put("account", account);
+                payload.put("profile", updated);
+                payload.put("academicProfileAvailable", Boolean.TRUE);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
+                        ApiResponse.ok("Student profile updated.", payload));
+                return;
+            }
+
+            Matcher visaItemMatcher = APPLICATION_VISA_ITEM_PATTERN.matcher(subPath);
+            if (visaItemMatcher.matches()) {
+                long applicationId = ControllerSupport.parsePathId(visaItemMatcher.group(1));
+                long itemId = ControllerSupport.parsePathId(visaItemMatcher.group(2));
+                UpdateVisaChecklistItemRequest request =
+                        ControllerSupport.readJsonOrBadRequest(req, resp, UpdateVisaChecklistItemRequest.class);
+                if (request == null) {
+                    return;
+                }
+                ApplicationVisaChecklistItemResponse updated = visaChecklistService.updateStudentChecklistItem(
+                        principal.getId(), applicationId, itemId, request);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
+                        ApiResponse.ok("Visa checklist item updated.", updated));
+                return;
+            }
+
+            Matcher consultCancelMatcher = CONSULTATION_CANCEL_PATTERN.matcher(subPath);
+            if (consultCancelMatcher.matches()) {
+                long consultationId = ControllerSupport.parsePathId(consultCancelMatcher.group(1));
+                ConsultationResponse cancelled =
+                        consultationService.cancelStudentConsultation(principal.getId(), consultationId);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
+                        ApiResponse.ok("Consultation cancelled.", cancelled));
+                return;
+            }
+
             JsonUtil.writeJson(resp, HttpServletResponse.SC_NOT_FOUND,
                     ApiResponse.error("NOT_FOUND", "Student endpoint not found."));
-            return;
-        }
-
-        StudentProfileRequest request;
-        try {
-            request = JsonUtil.readJsonBody(req, StudentProfileRequest.class);
-        } catch (IllegalArgumentException ex) {
-            JsonUtil.writeJson(resp, HttpServletResponse.SC_BAD_REQUEST,
-                    ApiResponse.error("INVALID_JSON", ex.getMessage()));
-            return;
-        }
-
-        try {
-            StudentProfileResponse updated = profileService.updateOwnProfile(principal.getId(), request);
-            UserResponse account = authService.getActiveUserProfile(principal.getId());
-            Map<String, Object> payload = new LinkedHashMap<String, Object>();
-            payload.put("account", account);
-            payload.put("profile", updated);
-            payload.put("academicProfileAvailable", Boolean.TRUE);
-            JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
-                    ApiResponse.ok("Student profile updated.", payload));
-        } catch (ValidationException | ForbiddenException | ResourceNotFoundException | AuthenticationException ex) {
+        } catch (ValidationException | ForbiddenException | ResourceNotFoundException | AuthenticationException
+                | ConflictException ex) {
             ControllerSupport.writeDomainError(resp, ex);
         } catch (SQLException ex) {
-            LOGGER.log(Level.SEVERE, "Database error updating student profile", ex);
+            LOGGER.log(Level.SEVERE, "Database error handling student PUT request", ex);
             JsonUtil.writeJson(resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
-                    ApiResponse.error("INTERNAL_ERROR", "Unable to update student profile."));
+                    ApiResponse.error("INTERNAL_ERROR", "Unable to complete student update."));
         }
     }
 

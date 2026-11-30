@@ -3,16 +3,24 @@ package com.mafioso.controller;
 import com.mafioso.dto.ApiResponse;
 import com.mafioso.dto.ApplicationDocumentResponse;
 import com.mafioso.dto.ApplicationResponse;
+import com.mafioso.dto.ApplicationVisaChecklistItemResponse;
+import com.mafioso.dto.ApplicationVisaChecklistResponse;
 import com.mafioso.dto.AssignedStudentSummaryResponse;
+import com.mafioso.dto.ConsultationResponse;
 import com.mafioso.dto.PagedResponse;
 import com.mafioso.dto.PaymentDetailResponse;
 import com.mafioso.dto.PaymentReceiptResponse;
 import com.mafioso.dto.ReviewDocumentRequest;
 import com.mafioso.dto.UpdateApplicationStatusRequest;
+import com.mafioso.dto.UpdateConsultationRequest;
+import com.mafioso.dto.UpdateVisaChecklistItemRequest;
 import com.mafioso.model.AuthenticatedUser;
 import com.mafioso.service.ApplicationService;
 import com.mafioso.service.ApplicationServiceImpl;
 import com.mafioso.service.AuthenticationException;
+import com.mafioso.service.ConflictException;
+import com.mafioso.service.ConsultationService;
+import com.mafioso.service.ConsultationServiceImpl;
 import com.mafioso.service.DocumentService;
 import com.mafioso.service.DocumentServiceImpl;
 import com.mafioso.service.ForbiddenException;
@@ -24,6 +32,8 @@ import com.mafioso.service.PaymentService;
 import com.mafioso.service.PaymentServiceImpl;
 import com.mafioso.service.ResourceNotFoundException;
 import com.mafioso.service.ValidationException;
+import com.mafioso.service.VisaChecklistService;
+import com.mafioso.service.VisaChecklistServiceImpl;
 import com.mafioso.util.JsonUtil;
 
 import javax.servlet.ServletException;
@@ -53,6 +63,10 @@ public class ConsultantController extends HttpServlet {
     private static final Pattern ASSIGNED_STUDENT_ID_PATTERN = Pattern.compile("^/assigned-students/(\\d+)$");
     private static final Pattern APPLICATION_ID_PATTERN = Pattern.compile("^/applications/(\\d+)$");
     private static final Pattern APPLICATION_STATUS_PATTERN = Pattern.compile("^/applications/(\\d+)/status$");
+    private static final Pattern APPLICATION_VISA_PATTERN = Pattern.compile("^/applications/(\\d+)/visa-checklist$");
+    private static final Pattern APPLICATION_VISA_ITEM_PATTERN =
+            Pattern.compile("^/applications/(\\d+)/visa-checklist/(\\d+)$");
+    private static final Pattern CONSULTATION_ID_PATTERN = Pattern.compile("^/consultations/(\\d+)$");
     private static final Pattern DOCUMENT_REVIEW_PATTERN = Pattern.compile("^/documents/(\\d+)/review$");
     private static final Pattern PAYMENT_ID_PATTERN = Pattern.compile("^/payments/(\\d+)$");
     private static final Pattern PAYMENT_RECEIPT_PATTERN = Pattern.compile("^/payments/(\\d+)/receipt$");
@@ -62,28 +76,57 @@ public class ConsultantController extends HttpServlet {
     private final transient DocumentService documentService;
     private final transient PaymentService paymentService;
     private final transient PaymentReceiptService paymentReceiptService;
+    private final transient VisaChecklistService visaChecklistService;
+    private final transient ConsultationService consultationService;
 
     public ConsultantController() {
         this(
                 new ApplicationServiceImpl(),
                 new DocumentServiceImpl(),
                 new PaymentServiceImpl(),
-                new PaymentReceiptServiceImpl()
+                new PaymentReceiptServiceImpl(),
+                new VisaChecklistServiceImpl(),
+                new ConsultationServiceImpl()
         );
     }
 
     public ConsultantController(ApplicationService applicationService, DocumentService documentService) {
-        this(applicationService, documentService, new PaymentServiceImpl(), new PaymentReceiptServiceImpl());
+        this(
+                applicationService,
+                documentService,
+                new PaymentServiceImpl(),
+                new PaymentReceiptServiceImpl(),
+                new VisaChecklistServiceImpl(),
+                new ConsultationServiceImpl()
+        );
     }
 
     public ConsultantController(ApplicationService applicationService,
                                 DocumentService documentService,
                                 PaymentService paymentService,
                                 PaymentReceiptService paymentReceiptService) {
+        this(
+                applicationService,
+                documentService,
+                paymentService,
+                paymentReceiptService,
+                new VisaChecklistServiceImpl(),
+                new ConsultationServiceImpl()
+        );
+    }
+
+    public ConsultantController(ApplicationService applicationService,
+                                DocumentService documentService,
+                                PaymentService paymentService,
+                                PaymentReceiptService paymentReceiptService,
+                                VisaChecklistService visaChecklistService,
+                                ConsultationService consultationService) {
         this.applicationService = applicationService;
         this.documentService = documentService;
         this.paymentService = paymentService;
         this.paymentReceiptService = paymentReceiptService;
+        this.visaChecklistService = visaChecklistService;
+        this.consultationService = consultationService;
     }
 
     @Override
@@ -199,10 +242,32 @@ public class ConsultantController extends HttpServlet {
                 return;
             }
 
+            Matcher visaMatcher = APPLICATION_VISA_PATTERN.matcher(subPath);
+            if (visaMatcher.matches()) {
+                long applicationId = ControllerSupport.parsePathId(visaMatcher.group(1));
+                ApplicationVisaChecklistResponse checklist =
+                        visaChecklistService.getStaffApplicationChecklist(principal, applicationId);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK, ApiResponse.ok(checklist));
+                return;
+            }
+
+            if ("/consultations".equals(subPath)) {
+                int page = ControllerSupport.parsePositiveInt(req.getParameter("page"), 1, "page");
+                int size = ControllerSupport.parsePageSizeParam(req, 10);
+                String search = req.getParameter("search");
+                String status = req.getParameter("status");
+                String dateFrom = req.getParameter("dateFrom");
+                String dateTo = req.getParameter("dateTo");
+                PagedResponse<ConsultationResponse> result = consultationService.listConsultantConsultations(
+                        principal.getId(), search, status, dateFrom, dateTo, page, size);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK, ApiResponse.ok(result));
+                return;
+            }
+
             JsonUtil.writeJson(resp, HttpServletResponse.SC_NOT_FOUND,
                     ApiResponse.error("NOT_FOUND", "Consultant endpoint not found."));
         } catch (ValidationException | ForbiddenException | ResourceNotFoundException | AuthenticationException
-                | PaymentConflictException | PaymentGatewayException ex) {
+                | ConflictException | PaymentConflictException | PaymentGatewayException ex) {
             ControllerSupport.writeDomainError(resp, ex);
         } catch (SQLException ex) {
             LOGGER.log(Level.SEVERE, "Database error handling consultant GET request", ex);
@@ -221,22 +286,15 @@ public class ConsultantController extends HttpServlet {
         String subPath = ControllerSupport.normalizeSubPath(req.getPathInfo());
         Matcher statusMatcher = APPLICATION_STATUS_PATTERN.matcher(subPath);
         Matcher docReviewMatcher = DOCUMENT_REVIEW_PATTERN.matcher(subPath);
-
-        if (!statusMatcher.matches() && !docReviewMatcher.matches()) {
-            JsonUtil.writeJson(resp, HttpServletResponse.SC_NOT_FOUND,
-                    ApiResponse.error("NOT_FOUND", "Consultant endpoint not found."));
-            return;
-        }
+        Matcher visaItemMatcher = APPLICATION_VISA_ITEM_PATTERN.matcher(subPath);
+        Matcher consultationMatcher = CONSULTATION_ID_PATTERN.matcher(subPath);
 
         try {
             if (statusMatcher.matches()) {
                 long applicationId = ControllerSupport.parsePathId(statusMatcher.group(1));
-                UpdateApplicationStatusRequest body;
-                try {
-                    body = JsonUtil.readJsonBody(req, UpdateApplicationStatusRequest.class);
-                } catch (IllegalArgumentException ex) {
-                    JsonUtil.writeJson(resp, HttpServletResponse.SC_BAD_REQUEST,
-                            ApiResponse.error("INVALID_JSON", ex.getMessage()));
+                UpdateApplicationStatusRequest body =
+                        ControllerSupport.readJsonOrBadRequest(req, resp, UpdateApplicationStatusRequest.class);
+                if (body == null) {
                     return;
                 }
                 Map<String, Object> result =
@@ -246,20 +304,53 @@ public class ConsultantController extends HttpServlet {
                 return;
             }
 
-            long documentId = ControllerSupport.parsePathId(docReviewMatcher.group(1));
-            ReviewDocumentRequest body;
-            try {
-                body = JsonUtil.readJsonBody(req, ReviewDocumentRequest.class);
-            } catch (IllegalArgumentException ex) {
-                JsonUtil.writeJson(resp, HttpServletResponse.SC_BAD_REQUEST,
-                        ApiResponse.error("INVALID_JSON", ex.getMessage()));
+            if (docReviewMatcher.matches()) {
+                long documentId = ControllerSupport.parsePathId(docReviewMatcher.group(1));
+                ReviewDocumentRequest body =
+                        ControllerSupport.readJsonOrBadRequest(req, resp, ReviewDocumentRequest.class);
+                if (body == null) {
+                    return;
+                }
+                ApplicationDocumentResponse reviewed =
+                        documentService.reviewDocumentAsConsultant(principal.getId(), documentId, body);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
+                        ApiResponse.ok("Document review updated.", reviewed));
                 return;
             }
-            ApplicationDocumentResponse reviewed =
-                    documentService.reviewDocumentAsConsultant(principal.getId(), documentId, body);
-            JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
-                    ApiResponse.ok("Document review updated.", reviewed));
-        } catch (ValidationException | ForbiddenException | ResourceNotFoundException | AuthenticationException ex) {
+
+            if (visaItemMatcher.matches()) {
+                long applicationId = ControllerSupport.parsePathId(visaItemMatcher.group(1));
+                long itemId = ControllerSupport.parsePathId(visaItemMatcher.group(2));
+                UpdateVisaChecklistItemRequest body =
+                        ControllerSupport.readJsonOrBadRequest(req, resp, UpdateVisaChecklistItemRequest.class);
+                if (body == null) {
+                    return;
+                }
+                ApplicationVisaChecklistItemResponse updated = visaChecklistService.updateStaffChecklistItem(
+                        principal, applicationId, itemId, body);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
+                        ApiResponse.ok("Visa checklist item updated.", updated));
+                return;
+            }
+
+            if (consultationMatcher.matches()) {
+                long consultationId = ControllerSupport.parsePathId(consultationMatcher.group(1));
+                UpdateConsultationRequest body =
+                        ControllerSupport.readJsonOrBadRequest(req, resp, UpdateConsultationRequest.class);
+                if (body == null) {
+                    return;
+                }
+                ConsultationResponse updated = consultationService.updateConsultantConsultation(
+                        principal, consultationId, body);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
+                        ApiResponse.ok("Consultation updated.", updated));
+                return;
+            }
+
+            JsonUtil.writeJson(resp, HttpServletResponse.SC_NOT_FOUND,
+                    ApiResponse.error("NOT_FOUND", "Consultant endpoint not found."));
+        } catch (ValidationException | ForbiddenException | ResourceNotFoundException | AuthenticationException
+                | ConflictException ex) {
             ControllerSupport.writeDomainError(resp, ex);
         } catch (SQLException ex) {
             LOGGER.log(Level.SEVERE, "Database error handling consultant PUT request", ex);

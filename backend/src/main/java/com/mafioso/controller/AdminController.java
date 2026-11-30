@@ -1,24 +1,44 @@
 package com.mafioso.controller;
 
+import com.mafioso.dto.AccommodationGuideRequest;
+import com.mafioso.dto.AccommodationGuideResponse;
 import com.mafioso.dto.ApiResponse;
 import com.mafioso.dto.ApplicationDocumentResponse;
 import com.mafioso.dto.ApplicationResponse;
+import com.mafioso.dto.ApplicationVisaChecklistItemResponse;
+import com.mafioso.dto.ApplicationVisaChecklistResponse;
 import com.mafioso.dto.AssignConsultantRequest;
 import com.mafioso.dto.ConsultantSummaryResponse;
+import com.mafioso.dto.ConsultationResponse;
+import com.mafioso.dto.CourseRequest;
+import com.mafioso.dto.CourseResponse;
 import com.mafioso.dto.CreateConsultantRequest;
 import com.mafioso.dto.PagedResponse;
 import com.mafioso.dto.PaymentDetailResponse;
 import com.mafioso.dto.PaymentReceiptResponse;
 import com.mafioso.dto.ReviewDocumentRequest;
+import com.mafioso.dto.ScholarshipRequest;
+import com.mafioso.dto.ScholarshipResponse;
+import com.mafioso.dto.UniversityRequest;
+import com.mafioso.dto.UniversityResponse;
 import com.mafioso.dto.UpdateApplicationStatusRequest;
+import com.mafioso.dto.UpdateConsultationRequest;
 import com.mafioso.dto.UpdateUserStatusRequest;
+import com.mafioso.dto.UpdateVisaChecklistItemRequest;
 import com.mafioso.dto.UserResponse;
+import com.mafioso.dto.VisaChecklistTemplateRequest;
+import com.mafioso.dto.VisaChecklistTemplateResponse;
 import com.mafioso.model.AuthenticatedUser;
+import com.mafioso.service.AccommodationGuideService;
+import com.mafioso.service.AccommodationGuideServiceImpl;
 import com.mafioso.service.AdminUserService;
 import com.mafioso.service.AdminUserServiceImpl;
 import com.mafioso.service.ApplicationService;
 import com.mafioso.service.ApplicationServiceImpl;
 import com.mafioso.service.AuthenticationException;
+import com.mafioso.service.ConflictException;
+import com.mafioso.service.ConsultationService;
+import com.mafioso.service.ConsultationServiceImpl;
 import com.mafioso.service.DocumentService;
 import com.mafioso.service.DocumentServiceImpl;
 import com.mafioso.service.DuplicateEmailException;
@@ -30,7 +50,11 @@ import com.mafioso.service.PaymentReceiptServiceImpl;
 import com.mafioso.service.PaymentService;
 import com.mafioso.service.PaymentServiceImpl;
 import com.mafioso.service.ResourceNotFoundException;
+import com.mafioso.service.UkDirectoryService;
+import com.mafioso.service.UkDirectoryServiceImpl;
 import com.mafioso.service.ValidationException;
+import com.mafioso.service.VisaChecklistService;
+import com.mafioso.service.VisaChecklistServiceImpl;
 import com.mafioso.util.JsonUtil;
 
 import javax.servlet.ServletException;
@@ -40,6 +64,7 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.sql.SQLException;
+import java.util.Collections;
 import java.util.Map;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -68,12 +93,25 @@ public class AdminController extends HttpServlet {
     private static final Pattern PAYMENT_VERIFY_PATTERN = Pattern.compile("^/payments/(\\d+)/verify$");
     private static final Pattern PAYMENT_RECEIPT_PATTERN = Pattern.compile("^/payments/(\\d+)/receipt$");
     private static final Pattern PAYMENT_RECEIPT_DOWNLOAD_PATTERN = Pattern.compile("^/payments/(\\d+)/receipt/download$");
+    private static final Pattern UNIVERSITY_ID_PATTERN = Pattern.compile("^/universities/(\\d+)$");
+    private static final Pattern COURSE_ID_PATTERN = Pattern.compile("^/courses/(\\d+)$");
+    private static final Pattern SCHOLARSHIP_ID_PATTERN = Pattern.compile("^/scholarships/(\\d+)$");
+    private static final Pattern VISA_TEMPLATE_ID_PATTERN = Pattern.compile("^/visa-checklist-templates/(\\d+)$");
+    private static final Pattern APPLICATION_VISA_PATTERN = Pattern.compile("^/applications/(\\d+)/visa-checklist$");
+    private static final Pattern APPLICATION_VISA_ITEM_PATTERN =
+            Pattern.compile("^/applications/(\\d+)/visa-checklist/(\\d+)$");
+    private static final Pattern ACCOMMODATION_ID_PATTERN = Pattern.compile("^/accommodation-guides/(\\d+)$");
+    private static final Pattern CONSULTATION_ID_PATTERN = Pattern.compile("^/consultations/(\\d+)$");
 
     private final transient AdminUserService adminUserService;
     private final transient ApplicationService applicationService;
     private final transient DocumentService documentService;
     private final transient PaymentService paymentService;
     private final transient PaymentReceiptService paymentReceiptService;
+    private final transient UkDirectoryService directoryService;
+    private final transient VisaChecklistService visaChecklistService;
+    private final transient AccommodationGuideService accommodationGuideService;
+    private final transient ConsultationService consultationService;
 
     public AdminController() {
         this(
@@ -81,7 +119,11 @@ public class AdminController extends HttpServlet {
                 new ApplicationServiceImpl(),
                 new DocumentServiceImpl(),
                 new PaymentServiceImpl(),
-                new PaymentReceiptServiceImpl()
+                new PaymentReceiptServiceImpl(),
+                new UkDirectoryServiceImpl(),
+                new VisaChecklistServiceImpl(),
+                new AccommodationGuideServiceImpl(),
+                new ConsultationServiceImpl()
         );
     }
 
@@ -91,7 +133,11 @@ public class AdminController extends HttpServlet {
                 new ApplicationServiceImpl(),
                 new DocumentServiceImpl(),
                 new PaymentServiceImpl(),
-                new PaymentReceiptServiceImpl()
+                new PaymentReceiptServiceImpl(),
+                new UkDirectoryServiceImpl(),
+                new VisaChecklistServiceImpl(),
+                new AccommodationGuideServiceImpl(),
+                new ConsultationServiceImpl()
         );
     }
 
@@ -103,7 +149,11 @@ public class AdminController extends HttpServlet {
                 applicationService,
                 documentService,
                 new PaymentServiceImpl(),
-                new PaymentReceiptServiceImpl()
+                new PaymentReceiptServiceImpl(),
+                new UkDirectoryServiceImpl(),
+                new VisaChecklistServiceImpl(),
+                new AccommodationGuideServiceImpl(),
+                new ConsultationServiceImpl()
         );
     }
 
@@ -112,11 +162,37 @@ public class AdminController extends HttpServlet {
                            DocumentService documentService,
                            PaymentService paymentService,
                            PaymentReceiptService paymentReceiptService) {
+        this(
+                adminUserService,
+                applicationService,
+                documentService,
+                paymentService,
+                paymentReceiptService,
+                new UkDirectoryServiceImpl(),
+                new VisaChecklistServiceImpl(),
+                new AccommodationGuideServiceImpl(),
+                new ConsultationServiceImpl()
+        );
+    }
+
+    public AdminController(AdminUserService adminUserService,
+                           ApplicationService applicationService,
+                           DocumentService documentService,
+                           PaymentService paymentService,
+                           PaymentReceiptService paymentReceiptService,
+                           UkDirectoryService directoryService,
+                           VisaChecklistService visaChecklistService,
+                           AccommodationGuideService accommodationGuideService,
+                           ConsultationService consultationService) {
         this.adminUserService = adminUserService;
         this.applicationService = applicationService;
         this.documentService = documentService;
         this.paymentService = paymentService;
         this.paymentReceiptService = paymentReceiptService;
+        this.directoryService = directoryService;
+        this.visaChecklistService = visaChecklistService;
+        this.accommodationGuideService = accommodationGuideService;
+        this.consultationService = consultationService;
     }
 
     @Override
@@ -243,10 +319,97 @@ public class AdminController extends HttpServlet {
                 return;
             }
 
+            if ("/universities".equals(subPath)) {
+                int page = ControllerSupport.parsePositiveInt(req.getParameter("page"), 1, "page");
+                int size = ControllerSupport.parsePageSizeParam(req, 12);
+                String search = req.getParameter("search");
+                String city = req.getParameter("city");
+                String status = req.getParameter("status");
+                PagedResponse<UniversityResponse> result =
+                        directoryService.listAdminUniversities(search, city, status, page, size);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK, ApiResponse.ok(result));
+                return;
+            }
+
+            if ("/courses".equals(subPath)) {
+                int page = ControllerSupport.parsePositiveInt(req.getParameter("page"), 1, "page");
+                int size = ControllerSupport.parsePageSizeParam(req, 12);
+                String search = req.getParameter("search");
+                Long universityId = ControllerSupport.parseOptionalLongParam(req.getParameter("universityId"), "universityId");
+                String degreeLevel = req.getParameter("degreeLevel");
+                String status = req.getParameter("status");
+                PagedResponse<CourseResponse> result =
+                        directoryService.listAdminCourses(search, universityId, degreeLevel, status, page, size);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK, ApiResponse.ok(result));
+                return;
+            }
+
+            if ("/scholarships".equals(subPath)) {
+                int page = ControllerSupport.parsePositiveInt(req.getParameter("page"), 1, "page");
+                int size = ControllerSupport.parsePageSizeParam(req, 12);
+                String search = req.getParameter("search");
+                Long universityId = ControllerSupport.parseOptionalLongParam(req.getParameter("universityId"), "universityId");
+                String degreeLevel = req.getParameter("degreeLevel");
+                String status = req.getParameter("status");
+                PagedResponse<ScholarshipResponse> result =
+                        directoryService.listAdminScholarships(search, universityId, degreeLevel, status, page, size);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK, ApiResponse.ok(result));
+                return;
+            }
+
+            if ("/visa-checklist-templates".equals(subPath)) {
+                int page = ControllerSupport.parsePositiveInt(req.getParameter("page"), 1, "page");
+                int size = ControllerSupport.parsePageSizeParam(req, 20);
+                String search = req.getParameter("search");
+                String status = req.getParameter("status");
+                PagedResponse<VisaChecklistTemplateResponse> result =
+                        visaChecklistService.listAdminTemplates(search, status, page, size);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK, ApiResponse.ok(result));
+                return;
+            }
+
+            Matcher appVisaMatcher = APPLICATION_VISA_PATTERN.matcher(subPath);
+            if (appVisaMatcher.matches()) {
+                long applicationId = ControllerSupport.parsePathId(appVisaMatcher.group(1));
+                ApplicationVisaChecklistResponse checklist =
+                        visaChecklistService.getStaffApplicationChecklist(principal, applicationId);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK, ApiResponse.ok(checklist));
+                return;
+            }
+
+            if ("/accommodation-guides".equals(subPath)) {
+                int page = ControllerSupport.parsePositiveInt(req.getParameter("page"), 1, "page");
+                int size = ControllerSupport.parsePageSizeParam(req, 12);
+                String search = req.getParameter("search");
+                String city = req.getParameter("city");
+                String type = req.getParameter("type");
+                String status = req.getParameter("status");
+                PagedResponse<AccommodationGuideResponse> result =
+                        accommodationGuideService.listAdminGuides(search, city, type, status, page, size);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK, ApiResponse.ok(result));
+                return;
+            }
+
+            if ("/consultations".equals(subPath)) {
+                int page = ControllerSupport.parsePositiveInt(req.getParameter("page"), 1, "page");
+                int size = ControllerSupport.parsePageSizeParam(req, 10);
+                String search = req.getParameter("search");
+                String status = req.getParameter("status");
+                String mode = req.getParameter("mode");
+                Long consultantId = ControllerSupport.parseOptionalLongParam(req.getParameter("consultantId"), "consultantId");
+                boolean unassignedOnly = "true".equalsIgnoreCase(req.getParameter("unassignedOnly"));
+                String dateFrom = req.getParameter("dateFrom");
+                String dateTo = req.getParameter("dateTo");
+                PagedResponse<ConsultationResponse> result = consultationService.listAdminConsultations(
+                        search, status, mode, consultantId, unassignedOnly, dateFrom, dateTo, page, size);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK, ApiResponse.ok(result));
+                return;
+            }
+
             JsonUtil.writeJson(resp, HttpServletResponse.SC_NOT_FOUND,
                     ApiResponse.error("NOT_FOUND", "Admin endpoint not found."));
         } catch (ValidationException | ForbiddenException | ResourceNotFoundException | AuthenticationException
-                | PaymentConflictException | PaymentGatewayException ex) {
+                | ConflictException | PaymentConflictException | PaymentGatewayException ex) {
             ControllerSupport.writeDomainError(resp, ex);
         } catch (SQLException ex) {
             LOGGER.log(Level.SEVERE, "Database error handling admin GET request", ex);
@@ -298,10 +461,55 @@ public class AdminController extends HttpServlet {
                 return;
             }
 
+            if ("/universities".equals(subPath)) {
+                UniversityRequest request = readJsonOrBadRequest(req, resp, UniversityRequest.class);
+                if (request == null) return;
+                UniversityResponse created = directoryService.createUniversity(request);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_CREATED,
+                        ApiResponse.ok("University created.", created));
+                return;
+            }
+
+            if ("/courses".equals(subPath)) {
+                CourseRequest request = readJsonOrBadRequest(req, resp, CourseRequest.class);
+                if (request == null) return;
+                CourseResponse created = directoryService.createCourse(request);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_CREATED,
+                        ApiResponse.ok("Course created.", created));
+                return;
+            }
+
+            if ("/scholarships".equals(subPath)) {
+                ScholarshipRequest request = readJsonOrBadRequest(req, resp, ScholarshipRequest.class);
+                if (request == null) return;
+                ScholarshipResponse created = directoryService.createScholarship(request);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_CREATED,
+                        ApiResponse.ok("Scholarship created.", created));
+                return;
+            }
+
+            if ("/visa-checklist-templates".equals(subPath)) {
+                VisaChecklistTemplateRequest request = readJsonOrBadRequest(req, resp, VisaChecklistTemplateRequest.class);
+                if (request == null) return;
+                VisaChecklistTemplateResponse created = visaChecklistService.createTemplate(request);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_CREATED,
+                        ApiResponse.ok("Visa checklist template created.", created));
+                return;
+            }
+
+            if ("/accommodation-guides".equals(subPath)) {
+                AccommodationGuideRequest request = readJsonOrBadRequest(req, resp, AccommodationGuideRequest.class);
+                if (request == null) return;
+                AccommodationGuideResponse created = accommodationGuideService.createGuide(request);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_CREATED,
+                        ApiResponse.ok("Accommodation guide created.", created));
+                return;
+            }
+
             JsonUtil.writeJson(resp, HttpServletResponse.SC_NOT_FOUND,
                     ApiResponse.error("NOT_FOUND", "Admin endpoint not found."));
         } catch (ValidationException | ForbiddenException | ResourceNotFoundException | AuthenticationException
-                | PaymentConflictException | PaymentGatewayException ex) {
+                | ConflictException | PaymentConflictException | PaymentGatewayException ex) {
             ControllerSupport.writeDomainError(resp, ex);
         } catch (DuplicateEmailException ex) {
             JsonUtil.writeJson(resp, HttpServletResponse.SC_CONFLICT,
@@ -325,15 +533,13 @@ public class AdminController extends HttpServlet {
         Matcher consultantStatusMatcher = CONSULTANT_STATUS_PATTERN.matcher(subPath);
         Matcher appStatusMatcher = APPLICATION_STATUS_PATTERN.matcher(subPath);
         Matcher docReviewMatcher = DOCUMENT_REVIEW_PATTERN.matcher(subPath);
-
-        if (!studentStatusMatcher.matches()
-                && !consultantStatusMatcher.matches()
-                && !appStatusMatcher.matches()
-                && !docReviewMatcher.matches()) {
-            JsonUtil.writeJson(resp, HttpServletResponse.SC_NOT_FOUND,
-                    ApiResponse.error("NOT_FOUND", "Admin endpoint not found."));
-            return;
-        }
+        Matcher univMatcher = UNIVERSITY_ID_PATTERN.matcher(subPath);
+        Matcher courseMatcher = COURSE_ID_PATTERN.matcher(subPath);
+        Matcher scholarshipMatcher = SCHOLARSHIP_ID_PATTERN.matcher(subPath);
+        Matcher visaTemplateMatcher = VISA_TEMPLATE_ID_PATTERN.matcher(subPath);
+        Matcher appVisaItemMatcher = APPLICATION_VISA_ITEM_PATTERN.matcher(subPath);
+        Matcher accommodationMatcher = ACCOMMODATION_ID_PATTERN.matcher(subPath);
+        Matcher consultationMatcher = CONSULTATION_ID_PATTERN.matcher(subPath);
 
         try {
             if (studentStatusMatcher.matches()) {
@@ -368,14 +574,94 @@ public class AdminController extends HttpServlet {
                 return;
             }
 
-            ReviewDocumentRequest body = readJsonOrBadRequest(req, resp, ReviewDocumentRequest.class);
-            if (body == null) return;
-            long documentId = ControllerSupport.parsePathId(docReviewMatcher.group(1));
-            ApplicationDocumentResponse reviewed =
-                    documentService.reviewDocumentAsAdmin(principal.getId(), documentId, body);
-            JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
-                    ApiResponse.ok("Document review updated.", reviewed));
-        } catch (ValidationException | ForbiddenException | ResourceNotFoundException | AuthenticationException ex) {
+            if (docReviewMatcher.matches()) {
+                ReviewDocumentRequest body = readJsonOrBadRequest(req, resp, ReviewDocumentRequest.class);
+                if (body == null) return;
+                long documentId = ControllerSupport.parsePathId(docReviewMatcher.group(1));
+                ApplicationDocumentResponse reviewed =
+                        documentService.reviewDocumentAsAdmin(principal.getId(), documentId, body);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
+                        ApiResponse.ok("Document review updated.", reviewed));
+                return;
+            }
+
+            if (univMatcher.matches()) {
+                UniversityRequest body = readJsonOrBadRequest(req, resp, UniversityRequest.class);
+                if (body == null) return;
+                long universityId = ControllerSupport.parsePathId(univMatcher.group(1));
+                UniversityResponse updated = directoryService.updateUniversity(universityId, body);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
+                        ApiResponse.ok("University updated.", updated));
+                return;
+            }
+
+            if (courseMatcher.matches()) {
+                CourseRequest body = readJsonOrBadRequest(req, resp, CourseRequest.class);
+                if (body == null) return;
+                long courseId = ControllerSupport.parsePathId(courseMatcher.group(1));
+                CourseResponse updated = directoryService.updateCourse(courseId, body);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
+                        ApiResponse.ok("Course updated.", updated));
+                return;
+            }
+
+            if (scholarshipMatcher.matches()) {
+                ScholarshipRequest body = readJsonOrBadRequest(req, resp, ScholarshipRequest.class);
+                if (body == null) return;
+                long scholarshipId = ControllerSupport.parsePathId(scholarshipMatcher.group(1));
+                ScholarshipResponse updated = directoryService.updateScholarship(scholarshipId, body);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
+                        ApiResponse.ok("Scholarship updated.", updated));
+                return;
+            }
+
+            if (visaTemplateMatcher.matches()) {
+                VisaChecklistTemplateRequest body = readJsonOrBadRequest(req, resp, VisaChecklistTemplateRequest.class);
+                if (body == null) return;
+                long templateId = ControllerSupport.parsePathId(visaTemplateMatcher.group(1));
+                VisaChecklistTemplateResponse updated = visaChecklistService.updateTemplate(templateId, body);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
+                        ApiResponse.ok("Visa checklist template updated.", updated));
+                return;
+            }
+
+            if (appVisaItemMatcher.matches()) {
+                UpdateVisaChecklistItemRequest body = readJsonOrBadRequest(req, resp, UpdateVisaChecklistItemRequest.class);
+                if (body == null) return;
+                long applicationId = ControllerSupport.parsePathId(appVisaItemMatcher.group(1));
+                long itemId = ControllerSupport.parsePathId(appVisaItemMatcher.group(2));
+                ApplicationVisaChecklistItemResponse updated =
+                        visaChecklistService.updateStaffChecklistItem(principal, applicationId, itemId, body);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
+                        ApiResponse.ok("Visa checklist item updated.", updated));
+                return;
+            }
+
+            if (accommodationMatcher.matches()) {
+                AccommodationGuideRequest body = readJsonOrBadRequest(req, resp, AccommodationGuideRequest.class);
+                if (body == null) return;
+                long guideId = ControllerSupport.parsePathId(accommodationMatcher.group(1));
+                AccommodationGuideResponse updated = accommodationGuideService.updateGuide(guideId, body);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
+                        ApiResponse.ok("Accommodation guide updated.", updated));
+                return;
+            }
+
+            if (consultationMatcher.matches()) {
+                UpdateConsultationRequest body = readJsonOrBadRequest(req, resp, UpdateConsultationRequest.class);
+                if (body == null) return;
+                long consultationId = ControllerSupport.parsePathId(consultationMatcher.group(1));
+                ConsultationResponse updated =
+                        consultationService.updateAdminConsultation(principal.getId(), consultationId, body);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
+                        ApiResponse.ok("Consultation updated.", updated));
+                return;
+            }
+
+            JsonUtil.writeJson(resp, HttpServletResponse.SC_NOT_FOUND,
+                    ApiResponse.error("NOT_FOUND", "Admin endpoint not found."));
+        } catch (ValidationException | ForbiddenException | ResourceNotFoundException | AuthenticationException
+                | ConflictException ex) {
             ControllerSupport.writeDomainError(resp, ex);
         } catch (SQLException ex) {
             LOGGER.log(Level.SEVERE, "Database error handling admin PUT request", ex);
@@ -393,24 +679,71 @@ public class AdminController extends HttpServlet {
 
         String subPath = ControllerSupport.normalizeSubPath(req.getPathInfo());
         Matcher assignMatcher = APPLICATION_ASSIGN_PATTERN.matcher(subPath);
-        if (!assignMatcher.matches()) {
-            ControllerSupport.writeMethodNotAllowed(resp);
-            return;
-        }
+        Matcher univMatcher = UNIVERSITY_ID_PATTERN.matcher(subPath);
+        Matcher courseMatcher = COURSE_ID_PATTERN.matcher(subPath);
+        Matcher scholarshipMatcher = SCHOLARSHIP_ID_PATTERN.matcher(subPath);
+        Matcher visaTemplateMatcher = VISA_TEMPLATE_ID_PATTERN.matcher(subPath);
+        Matcher accommodationMatcher = ACCOMMODATION_ID_PATTERN.matcher(subPath);
 
         try {
-            long applicationId = ControllerSupport.parsePathId(assignMatcher.group(1));
-            String note = req.getParameter("note");
-            Map<String, Object> result =
-                    applicationService.removeConsultantAssignment(principal.getId(), applicationId, note);
-            JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
-                    ApiResponse.ok("Consultant assignment removed.", result));
-        } catch (ValidationException | ForbiddenException | ResourceNotFoundException | AuthenticationException ex) {
+            if (assignMatcher.matches()) {
+                long applicationId = ControllerSupport.parsePathId(assignMatcher.group(1));
+                String note = req.getParameter("note");
+                Map<String, Object> result =
+                        applicationService.removeConsultantAssignment(principal.getId(), applicationId, note);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
+                        ApiResponse.ok("Consultant assignment removed.", result));
+                return;
+            }
+
+            if (univMatcher.matches()) {
+                long universityId = ControllerSupport.parsePathId(univMatcher.group(1));
+                directoryService.deleteUniversity(universityId);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
+                        ApiResponse.ok("University deleted.", Collections.singletonMap("id", Long.valueOf(universityId))));
+                return;
+            }
+
+            if (courseMatcher.matches()) {
+                long courseId = ControllerSupport.parsePathId(courseMatcher.group(1));
+                directoryService.deleteCourse(courseId);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
+                        ApiResponse.ok("Course deleted.", Collections.singletonMap("id", Long.valueOf(courseId))));
+                return;
+            }
+
+            if (scholarshipMatcher.matches()) {
+                long scholarshipId = ControllerSupport.parsePathId(scholarshipMatcher.group(1));
+                directoryService.deleteScholarship(scholarshipId);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
+                        ApiResponse.ok("Scholarship deleted.", Collections.singletonMap("id", Long.valueOf(scholarshipId))));
+                return;
+            }
+
+            if (visaTemplateMatcher.matches()) {
+                long templateId = ControllerSupport.parsePathId(visaTemplateMatcher.group(1));
+                visaChecklistService.deleteTemplate(templateId);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
+                        ApiResponse.ok("Visa checklist template deleted.", Collections.singletonMap("id", Long.valueOf(templateId))));
+                return;
+            }
+
+            if (accommodationMatcher.matches()) {
+                long guideId = ControllerSupport.parsePathId(accommodationMatcher.group(1));
+                accommodationGuideService.deleteGuide(guideId);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
+                        ApiResponse.ok("Accommodation guide deleted.", Collections.singletonMap("id", Long.valueOf(guideId))));
+                return;
+            }
+
+            ControllerSupport.writeMethodNotAllowed(resp);
+        } catch (ValidationException | ForbiddenException | ResourceNotFoundException | AuthenticationException
+                | ConflictException ex) {
             ControllerSupport.writeDomainError(resp, ex);
         } catch (SQLException ex) {
-            LOGGER.log(Level.SEVERE, "Database error removing consultant assignment", ex);
+            LOGGER.log(Level.SEVERE, "Database error handling admin DELETE request", ex);
             JsonUtil.writeJson(resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
-                    ApiResponse.error("INTERNAL_ERROR", "Unable to remove consultant assignment."));
+                    ApiResponse.error("INTERNAL_ERROR", "Unable to delete record."));
         }
     }
 

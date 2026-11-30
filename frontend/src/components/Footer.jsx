@@ -45,6 +45,9 @@ export function Footer() {
                 <Link to="/study-in-uk" className="footer-link">Study in the UK</Link>
               </li>
               <li>
+                <Link to="/universities" className="footer-link">Universities & Courses</Link>
+              </li>
+              <li>
                 <Link to="/scholarships" className="footer-link">Scholarships</Link>
               </li>
               <li>

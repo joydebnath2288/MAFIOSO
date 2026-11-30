@@ -5,10 +5,14 @@ import { AuthProvider } from './context/AuthContext';
 import { ChatProvider } from './context/ChatContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { AboutPage } from './pages/AboutPage';
+import { AdminAccommodationPage } from './pages/AdminAccommodationPage';
 import { AdminConsultantDetailPage } from './pages/AdminConsultantDetailPage';
 import { AdminConsultantsPage } from './pages/AdminConsultantsPage';
+import { AdminScholarshipsPage } from './pages/AdminScholarshipsPage';
 import { AdminStudentDetailPage } from './pages/AdminStudentDetailPage';
 import { AdminStudentsPage } from './pages/AdminStudentsPage';
+import { AdminUkDirectoryPage } from './pages/AdminUkDirectoryPage';
+import { AdminVisaChecklistsPage } from './pages/AdminVisaChecklistsPage';
 import { AssignedStudentsPage } from './pages/AssignedStudentsPage';
 import { ChatWorkspacePage } from './pages/ChatWorkspacePage';
 import { ConsultantStudentDetailPage } from './pages/ConsultantStudentDetailPage';
@@ -22,16 +26,23 @@ import { ScholarshipsPage } from './pages/ScholarshipsPage';
 import { ServicesPage } from './pages/ServicesPage';
 import { StaffApplicationDetailPage } from './pages/StaffApplicationDetailPage';
 import { StaffApplicationsPage } from './pages/StaffApplicationsPage';
+import { StaffConsultationsPage } from './pages/StaffConsultationsPage';
 import { StaffDashboardPage } from './pages/StaffDashboardPage';
 import { StaffPaymentsPage } from './pages/StaffPaymentsPage';
+import { StudentAccommodationPage } from './pages/StudentAccommodationPage';
 import { StudentApplicationDetailPage } from './pages/StudentApplicationDetailPage';
 import { StudentApplicationsPage } from './pages/StudentApplicationsPage';
+import { StudentConsultationsPage } from './pages/StudentConsultationsPage';
 import { StudentDashboardPage } from './pages/StudentDashboardPage';
 import { StudentDocumentsPage } from './pages/StudentDocumentsPage';
 import { StudentPaymentsPage } from './pages/StudentPaymentsPage';
 import { StudentProfilePage } from './pages/StudentProfilePage';
+import { StudentScholarshipsPage } from './pages/StudentScholarshipsPage';
+import { StudentVisaChecklistPage } from './pages/StudentVisaChecklistPage';
 import { StudyInUkPage } from './pages/StudyInUkPage';
 import { UnauthorizedPage } from './pages/UnauthorizedPage';
+import { UniversitiesDirectoryPage } from './pages/UniversitiesDirectoryPage';
+import { UniversityDetailPage } from './pages/UniversityDetailPage';
 
 export default function App() {
   return (
@@ -46,6 +57,8 @@ export default function App() {
             <Route path="/about" element={<AboutPage />} />
             <Route path="/services" element={<ServicesPage />} />
             <Route path="/study-in-uk" element={<StudyInUkPage />} />
+            <Route path="/universities" element={<UniversitiesDirectoryPage />} />
+            <Route path="/universities/:id" element={<UniversityDetailPage />} />
             <Route path="/scholarships" element={<ScholarshipsPage />} />
             <Route path="/contact" element={<ContactPage />} />
             <Route path="/health" element={<HealthCheckPage />} />
@@ -125,6 +138,38 @@ export default function App() {
                 </ProtectedRoute>
               }
             />
+            <Route
+              path="/student/scholarships"
+              element={
+                <ProtectedRoute allowedRoles={['STUDENT']}>
+                  <StudentScholarshipsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/student/visa-checklist"
+              element={
+                <ProtectedRoute allowedRoles={['STUDENT']}>
+                  <StudentVisaChecklistPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/student/accommodation"
+              element={
+                <ProtectedRoute allowedRoles={['STUDENT']}>
+                  <StudentAccommodationPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/student/consultations"
+              element={
+                <ProtectedRoute allowedRoles={['STUDENT']}>
+                  <StudentConsultationsPage />
+                </ProtectedRoute>
+              }
+            />
 
             {/* Shared Staff & Consultant routes */}
             <Route
@@ -183,8 +228,48 @@ export default function App() {
                 </ProtectedRoute>
               }
             />
+            <Route
+              path="/staff/consultations"
+              element={
+                <ProtectedRoute allowedRoles={['CONSULTANT', 'ADMIN']}>
+                  <StaffConsultationsPage />
+                </ProtectedRoute>
+              }
+            />
 
             {/* Admin-only management routes */}
+            <Route
+              path="/staff/uk-directory"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']}>
+                  <AdminUkDirectoryPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/staff/scholarships"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']}>
+                  <AdminScholarshipsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/staff/visa-checklists"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']}>
+                  <AdminVisaChecklistsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/staff/accommodation"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']}>
+                  <AdminAccommodationPage />
+                </ProtectedRoute>
+              }
+            />
             <Route
               path="/staff/students"
               element={

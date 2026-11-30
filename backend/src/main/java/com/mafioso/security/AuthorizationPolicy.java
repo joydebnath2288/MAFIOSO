@@ -7,12 +7,15 @@ import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * Centralized server-side authorization rules mapping API path prefixes to permitted roles.
  */
 public final class AuthorizationPolicy {
 
+    private static final Pattern PUBLIC_UNIVERSITY_DETAIL_PATTERN =
+            Pattern.compile("^/api/v1/public/universities/\\d+$");
     private static final Map<String, Set<Role>> ROLE_RULES = createRoleRules();
 
     private AuthorizationPolicy() {
@@ -42,7 +45,12 @@ public final class AuthorizationPolicy {
         if ("GET".equals(upperMethod) && (
                 "/api/v1/health".equals(normalizedPath)
                         || "/api/v1/health/database".equals(normalizedPath)
-                        || "/api/v1/auth/csrf".equals(normalizedPath))) {
+                        || "/api/v1/auth/csrf".equals(normalizedPath)
+                        || "/api/v1/public/universities".equals(normalizedPath)
+                        || "/api/v1/public/universities/filters".equals(normalizedPath)
+                        || PUBLIC_UNIVERSITY_DETAIL_PATTERN.matcher(normalizedPath).matches()
+                        || "/api/v1/public/courses".equals(normalizedPath)
+                        || "/api/v1/public/scholarships".equals(normalizedPath))) {
             return true;
         }
 

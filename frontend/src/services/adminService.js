@@ -124,3 +124,181 @@ export function reviewAdminDocument(documentId, { reviewStatus, reviewNote = '' 
     body: { reviewStatus, reviewNote: reviewNote || null },
   });
 }
+
+export function fetchAdminUniversities({ search = '', city = '', status = 'ALL', page = 1, size = 12 } = {}) {
+  const params = new URLSearchParams();
+  if (search && search.trim()) params.set('search', search.trim());
+  if (city && city.trim()) params.set('city', city.trim());
+  if (status && status !== 'ALL') params.set('status', status);
+  params.set('page', String(page));
+  params.set('size', String(size));
+  return requestJson(`/api/v1/admin/universities?${params.toString()}`, { method: 'GET' });
+}
+
+export function createAdminUniversity(payload) {
+  return requestJson('/api/v1/admin/universities', { method: 'POST', body: payload });
+}
+
+export function updateAdminUniversity(id, payload) {
+  return requestJson(`/api/v1/admin/universities/${id}`, { method: 'PUT', body: payload });
+}
+
+export function deleteAdminUniversity(id) {
+  return requestJson(`/api/v1/admin/universities/${id}`, { method: 'DELETE' });
+}
+
+export function fetchAdminCourses({
+  search = '',
+  universityId = '',
+  degreeLevel = 'ALL',
+  status = 'ALL',
+  page = 1,
+  size = 12,
+} = {}) {
+  const params = new URLSearchParams();
+  if (search && search.trim()) params.set('search', search.trim());
+  if (universityId) params.set('universityId', String(universityId));
+  if (degreeLevel && degreeLevel !== 'ALL') params.set('degreeLevel', degreeLevel);
+  if (status && status !== 'ALL') params.set('status', status);
+  params.set('page', String(page));
+  params.set('size', String(size));
+  return requestJson(`/api/v1/admin/courses?${params.toString()}`, { method: 'GET' });
+}
+
+export function createAdminCourse(payload) {
+  return requestJson('/api/v1/admin/courses', { method: 'POST', body: payload });
+}
+
+export function updateAdminCourse(id, payload) {
+  return requestJson(`/api/v1/admin/courses/${id}`, { method: 'PUT', body: payload });
+}
+
+export function deleteAdminCourse(id) {
+  return requestJson(`/api/v1/admin/courses/${id}`, { method: 'DELETE' });
+}
+
+export function fetchAdminScholarships({
+  search = '',
+  universityId = '',
+  degreeLevel = 'ALL',
+  status = 'ALL',
+  page = 1,
+  size = 12,
+} = {}) {
+  const params = new URLSearchParams();
+  if (search && search.trim()) params.set('search', search.trim());
+  if (universityId) params.set('universityId', String(universityId));
+  if (degreeLevel && degreeLevel !== 'ALL') params.set('degreeLevel', degreeLevel);
+  if (status && status !== 'ALL') params.set('status', status);
+  params.set('page', String(page));
+  params.set('size', String(size));
+  return requestJson(`/api/v1/admin/scholarships?${params.toString()}`, { method: 'GET' });
+}
+
+export function createAdminScholarship(payload) {
+  return requestJson('/api/v1/admin/scholarships', { method: 'POST', body: payload });
+}
+
+export function updateAdminScholarship(id, payload) {
+  return requestJson(`/api/v1/admin/scholarships/${id}`, { method: 'PUT', body: payload });
+}
+
+export function deleteAdminScholarship(id) {
+  return requestJson(`/api/v1/admin/scholarships/${id}`, { method: 'DELETE' });
+}
+
+export function fetchAdminVisaTemplates({ search = '', status = 'ALL', page = 1, size = 20 } = {}) {
+  const params = new URLSearchParams();
+  if (search && search.trim()) params.set('search', search.trim());
+  if (status && status !== 'ALL') params.set('status', status);
+  params.set('page', String(page));
+  params.set('size', String(size));
+  return requestJson(`/api/v1/admin/visa-checklist-templates?${params.toString()}`, { method: 'GET' });
+}
+
+export function createAdminVisaTemplate(payload) {
+  return requestJson('/api/v1/admin/visa-checklist-templates', { method: 'POST', body: payload });
+}
+
+export function updateAdminVisaTemplate(id, payload) {
+  return requestJson(`/api/v1/admin/visa-checklist-templates/${id}`, { method: 'PUT', body: payload });
+}
+
+export function deleteAdminVisaTemplate(id) {
+  return requestJson(`/api/v1/admin/visa-checklist-templates/${id}`, { method: 'DELETE' });
+}
+
+export function fetchAdminVisaChecklist(applicationId) {
+  return requestJson(`/api/v1/admin/applications/${applicationId}/visa-checklist`, { method: 'GET' });
+}
+
+export function updateAdminVisaChecklistItem(applicationId, itemId, { status, consultantNotes = '' }) {
+  return requestJson(`/api/v1/admin/applications/${applicationId}/visa-checklist/${itemId}`, {
+    method: 'PUT',
+    body: {
+      status,
+      consultantNotes: consultantNotes || null,
+    },
+  });
+}
+
+export function fetchAdminAccommodationGuides({
+  search = '',
+  city = '',
+  type = 'ALL',
+  status = 'ALL',
+  page = 1,
+  size = 12,
+} = {}) {
+  const params = new URLSearchParams();
+  if (search && search.trim()) params.set('search', search.trim());
+  if (city && city.trim()) params.set('city', city.trim());
+  if (type && type !== 'ALL') params.set('type', type);
+  if (status && status !== 'ALL') params.set('status', status);
+  params.set('page', String(page));
+  params.set('size', String(size));
+  return requestJson(`/api/v1/admin/accommodation-guides?${params.toString()}`, { method: 'GET' });
+}
+
+export function createAdminAccommodationGuide(payload) {
+  return requestJson('/api/v1/admin/accommodation-guides', { method: 'POST', body: payload });
+}
+
+export function updateAdminAccommodationGuide(id, payload) {
+  return requestJson(`/api/v1/admin/accommodation-guides/${id}`, { method: 'PUT', body: payload });
+}
+
+export function deleteAdminAccommodationGuide(id) {
+  return requestJson(`/api/v1/admin/accommodation-guides/${id}`, { method: 'DELETE' });
+}
+
+export function fetchAdminConsultations({
+  search = '',
+  status = 'ALL',
+  mode = 'ALL',
+  consultantId = '',
+  unassignedOnly = false,
+  dateFrom = '',
+  dateTo = '',
+  page = 1,
+  size = 10,
+} = {}) {
+  const params = new URLSearchParams();
+  if (search && search.trim()) params.set('search', search.trim());
+  if (status && status !== 'ALL') params.set('status', status);
+  if (mode && mode !== 'ALL') params.set('mode', mode);
+  if (consultantId) params.set('consultantId', String(consultantId));
+  if (unassignedOnly) params.set('unassignedOnly', 'true');
+  if (dateFrom) params.set('dateFrom', dateFrom);
+  if (dateTo) params.set('dateTo', dateTo);
+  params.set('page', String(page));
+  params.set('size', String(size));
+  return requestJson(`/api/v1/admin/consultations?${params.toString()}`, { method: 'GET' });
+}
+
+export function updateAdminConsultation(consultationId, payload) {
+  return requestJson(`/api/v1/admin/consultations/${consultationId}`, {
+    method: 'PUT',
+    body: payload,
+  });
+}

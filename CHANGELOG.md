@@ -2,6 +2,17 @@
 
 All notable changes to MAFIOSO are documented in this file.
 
+## [0.7.0] - 2026-11-30 — Milestone 7: UK Study Services
+
+### Added
+- Forward-only `V006__uk_study_services_schema.sql` migration adding `universities`, `courses`, `scholarships`, `visa_checklist_templates`, `application_visa_checklists`, `accommodation_guides`, and `consultations` tables, plus idempotent seeding of 10 baseline GOV.UK Student Visa checklist items.
+- Layered Java 8 backend (`PublicDirectoryController`, `StudentController`, `ConsultantController`, `AdminController`, `UkDirectoryService`, `VisaChecklistService`, `AccommodationGuideService`, `ConsultationService`, and JDBC DAOs) with role-based access, ownership checks, `http://`/`https://` URL validation, and `last_verified_at` tracking.
+- Public **UK Universities & Courses** directory (`/universities`, `/universities/:id`) with search, degree-level (`BSC`/`MSC`), city, and subject filters, server-side pagination, official source links, and Student quick-apply pre-fill.
+- Live backend-driven public **Scholarships** directory (`/scholarships`) and Student **Scholarship Finder** (`/student/scholarships`).
+- Application-linked **UK Student Visa Checklist** (`VisaChecklistPanel`, `/student/visa-checklist`, embedded in Student and Staff application details) with GOV.UK guidance links, student progress tracking, and consultant/admin verification.
+- Student **UK Accommodation Guidance** (`/student/accommodation`) and **Consultation Scheduling** (`/student/consultations`) with automatic assigned-consultant pairing.
+- Consultant **Consultations** management (`/staff/consultations`) and Admin CRUD consoles (`/staff/uk-directory`, `/staff/scholarships`, `/staff/visa-checklists`, `/staff/accommodation`, `/staff/consultations`).
+
 ## [0.2.0] - 2026-11-25 — Milestone 2: Authentication & Role-Based Authorization
 
 ### Added

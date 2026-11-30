@@ -11,6 +11,7 @@ import { NoticeBanner } from '../components/NoticeBanner';
 import { PaymentDetailModal } from '../components/PaymentDetailModal';
 import { formatMoney, PaymentReceiptModal } from '../components/PaymentReceiptModal';
 import { StatusBadge } from '../components/StatusBadge';
+import { VisaChecklistPanel } from '../components/VisaChecklistPanel';
 import { useAuth } from '../hooks/useAuth';
 import {
   fetchStaffPaymentDetail,
@@ -588,6 +589,16 @@ export function StaffApplicationDetailPage() {
               canReview={true}
               onReview={handleDocumentReview}
             />
+          </section>
+
+          <section className="section-card">
+            <div>
+              <h2 className="health-card-title">UK Student Visa Checklist Review</h2>
+              <div className="health-card-endpoint">
+                Verify student readiness against GOV.UK Student Visa requirements and leave advisor feedback
+              </div>
+            </div>
+            <VisaChecklistPanel applicationId={app.id} role={isAdmin ? 'ADMIN' : 'CONSULTANT'} />
           </section>
 
           <section className="section-card">

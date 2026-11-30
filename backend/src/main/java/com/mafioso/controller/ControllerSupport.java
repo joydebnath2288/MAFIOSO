@@ -3,6 +3,7 @@ package com.mafioso.controller;
 import com.mafioso.dto.ApiResponse;
 import com.mafioso.model.AuthenticatedUser;
 import com.mafioso.service.AuthenticationException;
+import com.mafioso.service.ConflictException;
 import com.mafioso.service.ForbiddenException;
 import com.mafioso.service.PaymentConflictException;
 import com.mafioso.service.PaymentGatewayException;
@@ -128,6 +129,26 @@ final class ControllerSupport {
         return new String(out.toByteArray(), StandardCharsets.UTF_8);
     }
 
+    static int parsePageSizeParam(HttpServletRequest req, int defaultValue) {
+        String raw = req.getParameter("size");
+        if (raw == null || raw.trim().isEmpty()) {
+            raw = req.getParameter("pageSize");
+        }
+        return parsePositiveInt(raw, defaultValue, "size");
+    }
+
+    static <T> T readJsonOrBadRequest(HttpServletRequest req,
+                                      HttpServletResponse resp,
+                                      Class<T> type) throws IOException {
+        try {
+            return JsonUtil.readJsonBody(req, type);
+        } catch (IllegalArgumentException ex) {
+            JsonUtil.writeJson(resp, HttpServletResponse.SC_BAD_REQUEST,
+                    ApiResponse.error("INVALID_JSON", ex.getMessage()));
+            return null;
+        }
+    }
+
     static void writeDomainError(HttpServletResponse resp, RuntimeException ex) throws IOException {
         if (ex instanceof ValidationException) {
             ValidationException vex = (ValidationException) ex;
@@ -142,6 +163,9 @@ final class ControllerSupport {
         } else if (ex instanceof AuthenticationException) {
             JsonUtil.writeJson(resp, HttpServletResponse.SC_UNAUTHORIZED,
                     ApiResponse.error("UNAUTHORIZED", ex.getMessage()));
+        } else if (ex instanceof ConflictException) {
+            JsonUtil.writeJson(resp, HttpServletResponse.SC_CONFLICT,
+                    ApiResponse.error("CONFLICT", ex.getMessage()));
         } else if (ex instanceof PaymentConflictException) {
             JsonUtil.writeJson(resp, HttpServletResponse.SC_CONFLICT,
                     ApiResponse.error("PAYMENT_CONFLICT", ex.getMessage()));

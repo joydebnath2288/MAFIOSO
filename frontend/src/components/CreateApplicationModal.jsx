@@ -15,7 +15,9 @@ export function CreateApplicationModal({ open, onClose, onCreated, defaultPrefer
 
   useEffect(() => {
     if (open) {
-      setDegreeLevel(defaultPreferences?.preferredDegreeLevel || 'MSc');
+      const rawDegree = String(defaultPreferences?.preferredDegreeLevel || '').toUpperCase();
+      const normalizedDegree = rawDegree === 'BSC' ? 'BSc' : rawDegree === 'MSC' ? 'MSc' : 'MSc';
+      setDegreeLevel(normalizedDegree);
       setPreferredSubject(defaultPreferences?.preferredSubject || '');
       setIntendedIntake(defaultPreferences?.preferredIntake || 'September 2026');
       setPreferredUniversity(defaultPreferences?.preferredUniversity || '');

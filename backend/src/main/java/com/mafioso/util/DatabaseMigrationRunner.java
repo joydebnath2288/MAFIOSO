@@ -62,6 +62,12 @@ public final class DatabaseMigrationRunner {
                     "Milestone 6 real-time WebSocket chat and messaging schema",
                     "V005__chat_messaging_schema.sql",
                     "/db/migrations/V005__chat_messaging_schema.sql"
+            ),
+            new MigrationSpec(
+                    "V006",
+                    "Milestone 7 UK study services, visa checklists, accommodation, and consultations",
+                    "V006__uk_study_services_schema.sql",
+                    "/db/migrations/V006__uk_study_services_schema.sql"
             )
     ));
 
