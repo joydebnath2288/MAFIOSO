@@ -1,31 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { BrandLogo } from '../components/BrandLogo';
-import { ArrowRightIcon, EyeIcon, EyeOffIcon, LockIcon } from '../components/Icons';
+import { ArrowRightIcon, EyeIcon, EyeOffIcon } from '../components/Icons';
 import { useAuth } from '../hooks/useAuth';
 
 const EMAIL_REGEX = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/;
-
-const ROLE_DESTINATIONS = [
-  {
-    code: '01',
-    role: 'STUDENT',
-    route: '/student/dashboard',
-    summary: 'Self-registered applicant access scoped strictly to personal profile records',
-  },
-  {
-    code: '02',
-    role: 'CONSULTANT',
-    route: '/staff/dashboard',
-    summary: 'Provisioned staff access for applicant guidance without admin privileges',
-  },
-  {
-    code: '03',
-    role: 'ADMIN',
-    route: '/staff/dashboard',
-    summary: 'Platform administration and restricted staff governance controls',
-  },
-];
 
 export function LoginPage() {
   const { login, sessionExpiredNotice, clearSessionNotice } = useAuth();
@@ -95,7 +74,7 @@ export function LoginPage() {
 
   return (
     <div className="auth-page">
-      <div className="container auth-grid">
+      <div className="container auth-single">
         <section className="auth-card" aria-labelledby="login-heading">
           <div className="auth-card-header">
             <div className="auth-brand-row">
@@ -213,36 +192,6 @@ export function LoginPage() {
             </Link>
           </div>
         </section>
-
-        <aside className="dossier-card auth-context-card" aria-label="Role-based session routing">
-          <div className="dossier-header">
-            <div>
-              <div className="dossier-title">Session & Role Routing</div>
-              <div className="dossier-subtitle">Authority enforced by Tomcat HttpSession</div>
-            </div>
-            <span className="auth-icon-box" aria-hidden="true">
-              <LockIcon />
-            </span>
-          </div>
-
-          <div className="dossier-list">
-            {ROLE_DESTINATIONS.map((item) => (
-              <div key={item.code} className="dossier-row">
-                <span className="dossier-index">{item.code}</span>
-                <div>
-                  <div className="dossier-row-title">{item.role}</div>
-                  <div className="dossier-row-detail">{item.summary}</div>
-                </div>
-                <span className="dossier-stage-meta">{item.route}</span>
-              </div>
-            ))}
-          </div>
-
-          <div className="dossier-footer">
-            <span>HttpOnly cookie • CSRF token rotation</span>
-            <span className="mono-label">BCrypt verified</span>
-          </div>
-        </aside>
       </div>
     </div>
   );

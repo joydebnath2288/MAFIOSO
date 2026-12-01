@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   ActivityIcon,
+  ArrowLeftIcon,
   DatabaseIcon,
   GlobeIcon,
   RefreshIcon,
@@ -91,6 +93,13 @@ export function HealthCheckPage() {
 
   return (
     <div className="container health-page">
+      <div className="detail-breadcrumb">
+        <Link to="/staff/dashboard" className="btn btn-secondary btn-compact">
+          <ArrowLeftIcon />
+          <span>Back to Staff Dashboard</span>
+        </Link>
+      </div>
+
       <div className="health-header">
         <div>
           <div className="mono-label">Same-Origin Infrastructure Probe</div>

@@ -735,7 +735,7 @@
   gap: 8px;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 1200px) {
   .header-mobile-controls {
     display: inline-flex;
   }

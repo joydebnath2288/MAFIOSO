@@ -76,9 +76,6 @@ export function Footer() {
               <li>
                 <Link to="/register" className="footer-link">Create Student Account</Link>
               </li>
-              <li>
-                <Link to="/health" className="footer-link">System Health</Link>
-              </li>
             </ul>
           </div>
         </div>

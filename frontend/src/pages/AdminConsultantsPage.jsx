@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { CreateConsultantModal } from '../components/CreateConsultantModal';
 import { DataTable } from '../components/DataTable';
-import { PlusIcon } from '../components/Icons';
+import { ArrowLeftIcon, PlusIcon } from '../components/Icons';
 import { Pagination } from '../components/Pagination';
 import { SearchFilterBar } from '../components/SearchFilterBar';
 import { StatusBadge } from '../components/StatusBadge';
@@ -172,6 +172,13 @@ export function AdminConsultantsPage() {
 
   return (
     <div className="container workspace-page">
+      <div className="detail-breadcrumb">
+        <Link to="/staff/dashboard" className="btn btn-secondary btn-compact">
+          <ArrowLeftIcon />
+          <span>Back to Staff Dashboard</span>
+        </Link>
+      </div>
+
       <header className="workspace-header">
         <div>
           <div className="mono-label">Administration • /staff/consultants</div>

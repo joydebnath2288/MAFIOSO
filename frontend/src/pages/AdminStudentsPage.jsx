@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DataTable } from '../components/DataTable';
+import { ArrowLeftIcon } from '../components/Icons';
 import { Pagination } from '../components/Pagination';
 import { SearchFilterBar } from '../components/SearchFilterBar';
 import { StatusBadge } from '../components/StatusBadge';
@@ -150,6 +151,13 @@ export function AdminStudentsPage() {
 
   return (
     <div className="container workspace-page">
+      <div className="detail-breadcrumb">
+        <Link to="/staff/dashboard" className="btn btn-secondary btn-compact">
+          <ArrowLeftIcon />
+          <span>Back to Staff Dashboard</span>
+        </Link>
+      </div>
+
       <header className="workspace-header">
         <div>
           <div className="mono-label">Administration • /staff/students</div>

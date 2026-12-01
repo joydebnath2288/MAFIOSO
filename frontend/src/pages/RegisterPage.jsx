@@ -1,30 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BrandLogo } from '../components/BrandLogo';
-import { ArrowRightIcon, EyeIcon, EyeOffIcon, ShieldIcon } from '../components/Icons';
+import { ArrowRightIcon, EyeIcon, EyeOffIcon } from '../components/Icons';
 import { useAuth } from '../hooks/useAuth';
 import { EMAIL_REGEX, evaluatePasswordRules, validatePhoneInput } from '../utils/validation';
-
-const REGISTRATION_GUARDS = [
-  {
-    code: '01',
-    title: 'Student Role Assignment',
-    detail: 'Public sign-up always assigns STUDENT server-side; staff roles require admin provisioning',
-    meta: 'ROLE_STUDENT',
-  },
-  {
-    code: '02',
-    title: 'BCrypt Credential Protection',
-    detail: 'Passwords are salted and hashed server-side before storage in MySQL 8',
-    meta: 'Cost 12',
-  },
-  {
-    code: '03',
-    title: 'CSRF Token Verification',
-    detail: 'Registration requests require a session-bound X-CSRF-Token header',
-    meta: 'Filter Guard',
-  },
-];
 
 export function RegisterPage() {
   const { register } = useAuth();
@@ -144,7 +123,7 @@ export function RegisterPage() {
 
   return (
     <div className="auth-page">
-      <div className="container auth-grid">
+      <div className="container auth-single auth-single-wide">
         <section className="auth-card" aria-labelledby="register-heading">
           <div className="auth-card-header">
             <div className="auth-brand-row">
@@ -371,36 +350,6 @@ export function RegisterPage() {
             </Link>
           </div>
         </section>
-
-        <aside className="dossier-card auth-context-card" aria-label="Account registration controls">
-          <div className="dossier-header">
-            <div>
-              <div className="dossier-title">Registration Safeguards</div>
-              <div className="dossier-subtitle">Server-side controls applied on every sign-up</div>
-            </div>
-            <span className="auth-icon-box" aria-hidden="true">
-              <ShieldIcon />
-            </span>
-          </div>
-
-          <div className="dossier-list">
-            {REGISTRATION_GUARDS.map((item) => (
-              <div key={item.code} className="dossier-row">
-                <span className="dossier-index">{item.code}</span>
-                <div>
-                  <div className="dossier-row-title">{item.title}</div>
-                  <div className="dossier-row-detail">{item.detail}</div>
-                </div>
-                <span className="dossier-stage-meta">{item.meta}</span>
-              </div>
-            ))}
-          </div>
-
-          <div className="dossier-footer">
-            <span>Staff accounts require admin provisioning</span>
-            <span className="mono-label">Bangladesh → UK</span>
-          </div>
-        </aside>
       </div>
     </div>
   );

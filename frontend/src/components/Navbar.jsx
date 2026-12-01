@@ -6,49 +6,24 @@ import { BrandLogo } from './BrandLogo';
 import { CloseIcon, LogOutIcon, MenuIcon } from './Icons';
 import { ThemeSwitcher } from './ThemeSwitcher';
 
-function getNavItemsForUser(user) {
+const REGULAR_NAV_ITEMS = [
+  { to: '/', label: 'Home', end: true },
+  { to: '/about', label: 'About', end: false },
+  { to: '/services', label: 'Services', end: false },
+  { to: '/study-in-uk', label: 'Study in UK', end: false },
+  { to: '/universities', label: 'Universities', end: false },
+  { to: '/scholarships', label: 'Scholarships', end: false },
+  { to: '/contact', label: 'Contact', end: false },
+];
+
+function getDashboardRouteForUser(user) {
   if (!user) {
-    return [
-      { to: '/', label: 'Home', end: true },
-      { to: '/about', label: 'About', end: false },
-      { to: '/services', label: 'Services', end: false },
-      { to: '/study-in-uk', label: 'Study in UK', end: false },
-      { to: '/universities', label: 'Universities', end: false },
-      { to: '/scholarships', label: 'Scholarships', end: false },
-      { to: '/contact', label: 'Contact', end: false },
-    ];
-  }
-  if (user.role === 'ADMIN') {
-    return [
-      { to: '/', label: 'Home', end: true },
-      { to: '/staff/dashboard', label: 'Overview', end: true },
-      { to: '/staff/applications', label: 'Applications', end: false },
-      { to: '/staff/students', label: 'Students', end: false },
-      { to: '/staff/consultants', label: 'Consultants', end: false },
-      { to: '/staff/chat', label: 'Chat Oversight', end: false, isChat: true },
-      { to: '/health', label: 'System Health', end: false },
-    ];
-  }
-  if (user.role === 'CONSULTANT') {
-    return [
-      { to: '/', label: 'Home', end: true },
-      { to: '/staff/dashboard', label: 'Overview', end: true },
-      { to: '/staff/assigned-students', label: 'Assigned Students', end: false },
-      { to: '/staff/applications', label: 'Applications', end: false },
-      { to: '/staff/chat', label: 'Messages', end: false, isChat: true },
-    ];
+    return '/login';
   }
   if (user.role === 'STUDENT') {
-    return [
-      { to: '/', label: 'Home', end: true },
-      { to: '/student/dashboard', label: 'Dashboard', end: false },
-      { to: '/student/applications', label: 'Applications', end: false },
-      { to: '/student/documents', label: 'Documents', end: false },
-      { to: '/student/chat', label: 'Messages', end: false, isChat: true },
-      { to: '/student/profile', label: 'Profile', end: false },
-    ];
+    return '/student/dashboard';
   }
-  return [];
+  return '/staff/dashboard';
 }
 
 export function Navbar() {
@@ -58,7 +33,8 @@ export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
-  const navItems = getNavItemsForUser(isAuthenticated ? user : null);
+  const navItems = REGULAR_NAV_ITEMS;
+  const dashboardRoute = getDashboardRouteForUser(isAuthenticated ? user : null);
 
   // Close drawer on Escape key
   useEffect(() => {
@@ -113,13 +89,31 @@ export function Navbar() {
         </nav>
 
         <div className="header-actions">
-          <ThemeSwitcher />
+          <ThemeSwitcher compact={Boolean(isAuthenticated && user)} />
           {loading ? (
             <span className="mono-label">Checking session</span>
           ) : isAuthenticated && user ? (
-            <>
+            <div className="header-auth-group">
+              <NavLink
+                to={dashboardRoute}
+                className={({ isActive }) =>
+                  `btn btn-nav-outline${isActive ? ' nav-link-active' : ''}`
+                }
+              >
+                <span>Dashboard</span>
+                {totalUnreadCount > 0 && (
+                  <span
+                    className="badge-unread nav-unread-badge"
+                    aria-label={`${totalUnreadCount} unread messages`}
+                  >
+                    {totalUnreadCount}
+                  </span>
+                )}
+              </NavLink>
               <div className="header-user-meta">
-                <span className="header-user-name">{user.fullName}</span>
+                <span className="header-user-name" title={user.fullName}>
+                  {user.fullName}
+                </span>
                 <span className="mono-badge">{user.role}</span>
               </div>
               <button
@@ -131,16 +125,16 @@ export function Navbar() {
                 <LogOutIcon />
                 <span>{signingOut ? 'Signing out' : 'Sign out'}</span>
               </button>
-            </>
+            </div>
           ) : (
-            <>
-              <Link to="/login" className="nav-link">
+            <div className="header-auth-group">
+              <Link to="/login" className="btn btn-nav-outline">
                 Sign in
               </Link>
               <Link to="/register" className="btn btn-nav">
                 Get Started
               </Link>
-            </>
+            </div>
           )}
         </div>
 
@@ -183,6 +177,16 @@ export function Navbar() {
                   <span className="header-user-name">{user.fullName}</span>
                   <span className="mono-badge">{user.role}</span>
                 </div>
+                <Link
+                  to={dashboardRoute}
+                  className="btn btn-primary"
+                  onClick={() => setMobileOpen(false)}
+                >
+                  <span>Dashboard</span>
+                  {totalUnreadCount > 0 && (
+                    <span className="badge-unread nav-unread-badge">{totalUnreadCount}</span>
+                  )}
+                </Link>
                 <button
                   type="button"
                   className="btn btn-secondary"

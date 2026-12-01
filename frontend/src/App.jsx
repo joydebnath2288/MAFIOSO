@@ -61,7 +61,14 @@ export default function App() {
             <Route path="/universities/:id" element={<UniversityDetailPage />} />
             <Route path="/scholarships" element={<ScholarshipsPage />} />
             <Route path="/contact" element={<ContactPage />} />
-            <Route path="/health" element={<HealthCheckPage />} />
+            <Route
+              path="/health"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']}>
+                  <HealthCheckPage />
+                </ProtectedRoute>
+              }
+            />
 
             {/* Auth routes */}
             <Route

@@ -14,8 +14,8 @@ export function NotFoundPage() {
           <Link to="/" className="btn btn-primary">
             Return to Overview
           </Link>
-          <Link to="/health" className="btn btn-secondary">
-            System Health
+          <Link to="/contact" className="btn btn-secondary">
+            Contact Support
           </Link>
         </div>
       </div>
