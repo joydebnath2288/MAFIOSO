@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { env } from '../config/env';
 import { useAuth } from '../hooks/useAuth';
 import { useChat } from '../hooks/useChat';
+import { BrandLogo } from './BrandLogo';
 import { CloseIcon, LogOutIcon, MenuIcon } from './Icons';
 import { ThemeSwitcher } from './ThemeSwitcher';
 
@@ -91,20 +91,7 @@ export function Navbar() {
     <header className="site-header">
       <div className="container header-inner">
         <Link to="/" className="brand" aria-label="MAFIOSO Home" onClick={() => setMobileOpen(false)}>
-          <span className="brand-mark" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 32 32" fill="none">
-              <rect width="32" height="32" rx="7" fill="var(--accent)" />
-              <path
-                d="M8 22V10L16 17L24 10V22"
-                stroke="var(--on-accent)"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </span>
-          <span className="brand-wordmark">{env.appName}</span>
-          <span className="brand-tag">BD → UK</span>
+          <BrandLogo size="navbar" alt="" />
         </Link>
 
         <nav className="header-nav" aria-label="Primary navigation">

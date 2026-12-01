@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { BrandLogo } from './BrandLogo';
 import { CloseIcon, DownloadIcon } from './Icons';
 import { LoadingSpinner } from './LoadingSpinner';
 import { NoticeBanner } from './NoticeBanner';
@@ -82,7 +83,7 @@ export function PaymentReceiptModal({
           <div className="receipt-sheet">
             <div className="receipt-banner">
               <div>
-                <div className="receipt-brand">{receipt.brandName}</div>
+                <BrandLogo size="receipt" alt={receipt.brandName || 'MAFIOSO'} />
                 <div className="receipt-subtitle">{receipt.brandSubtitle}</div>
               </div>
               <div style={{ textAlign: 'right' }}>

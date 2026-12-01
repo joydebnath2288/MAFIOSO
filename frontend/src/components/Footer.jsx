@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { env } from '../config/env';
+import { BrandLogo } from './BrandLogo';
 
 export function Footer() {
   return (
@@ -8,20 +9,9 @@ export function Footer() {
         <div className="footer-grid">
           <div className="footer-brand-col">
             <div className="footer-brand-title">
-              <span className="brand-mark" aria-hidden="true">
-                <svg width="22" height="22" viewBox="0 0 32 32" fill="none">
-                  <rect width="32" height="32" rx="7" fill="var(--accent)" />
-                  <path
-                    d="M8 22V10L16 17L24 10V22"
-                    stroke="var(--on-accent)"
-                    strokeWidth="2.4"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </span>
-              <span>{env.appName}</span>
-              <span className="badge-gold">BD → UK</span>
+              <Link to="/" className="footer-brand-link" aria-label="MAFIOSO Home">
+                <BrandLogo variant="dark" size="footer" alt="MAFIOSO — Study Abroad & Visa" />
+              </Link>
             </div>
             <p className="footer-brand-desc">
               Specialized international education consultancy guiding Bangladeshi students toward

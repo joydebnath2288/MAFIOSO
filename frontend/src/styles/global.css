@@ -140,6 +140,42 @@ a {
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  flex-shrink: 0;
+}
+
+.brand-logo {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  object-fit: contain;
+  user-select: none;
+}
+
+.brand-logo-navbar {
+  height: 38px;
+}
+
+.brand-logo-footer {
+  height: 46px;
+}
+
+.brand-logo-auth {
+  height: 36px;
+}
+
+.brand-logo-receipt {
+  height: 38px;
+  margin-bottom: 4px;
+}
+
+.auth-brand-row {
+  margin-bottom: 14px;
+}
+
+.footer-brand-link {
+  display: inline-flex;
+  align-items: center;
 }
 
 .brand-mark {
@@ -1467,6 +1503,10 @@ a {
 }
 
 @media (max-width: 600px) {
+  .brand-logo-navbar {
+    height: 32px;
+  }
+
   .hero-section {
     padding: 48px 0;
   }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { BrandLogo } from '../components/BrandLogo';
 import { ArrowRightIcon, EyeIcon, EyeOffIcon, LockIcon } from '../components/Icons';
 import { useAuth } from '../hooks/useAuth';
 
@@ -97,6 +98,9 @@ export function LoginPage() {
       <div className="container auth-grid">
         <section className="auth-card" aria-labelledby="login-heading">
           <div className="auth-card-header">
+            <div className="auth-brand-row">
+              <BrandLogo size="auth" />
+            </div>
             <div className="mono-label">Account Access</div>
             <h1 id="login-heading" className="auth-title">
               Sign in to MAFIOSO

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { BrandLogo } from '../components/BrandLogo';
 import { ArrowRightIcon, EyeIcon, EyeOffIcon, ShieldIcon } from '../components/Icons';
 import { useAuth } from '../hooks/useAuth';
 import { EMAIL_REGEX, evaluatePasswordRules, validatePhoneInput } from '../utils/validation';
@@ -146,6 +147,9 @@ export function RegisterPage() {
       <div className="container auth-grid">
         <section className="auth-card" aria-labelledby="register-heading">
           <div className="auth-card-header">
+            <div className="auth-brand-row">
+              <BrandLogo size="auth" />
+            </div>
             <div className="mono-label">Student Enrollment</div>
             <h1 id="register-heading" className="auth-title">
               Create student account
