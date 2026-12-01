@@ -16,3 +16,4 @@
 Dockerfile text eol=lf
 .dockerignore text eol=lf
 .env.example text eol=lf
+.env.production.example text eol=lf

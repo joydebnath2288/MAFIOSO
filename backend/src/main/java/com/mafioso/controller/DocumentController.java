@@ -103,6 +103,12 @@ public class DocumentController extends HttpServlet {
             LOGGER.log(Level.SEVERE, "Database error preparing document download", ex);
             JsonUtil.writeJson(resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
                     ApiResponse.error("INTERNAL_ERROR", "Unable to download document at this time."));
+        } catch (IOException ex) {
+            LOGGER.log(Level.WARNING, "I/O error streaming document download", ex);
+            if (!resp.isCommitted()) {
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
+                        ApiResponse.error("INTERNAL_ERROR", "Unable to download document at this time."));
+            }
         }
     }
 

@@ -26,4 +26,13 @@ public class DatabaseMigrationRunnerTest {
         assertTrue(statements.get(0).startsWith("CREATE TABLE IF NOT EXISTS demo"));
         assertTrue(statements.get(1).startsWith("INSERT INTO demo"));
     }
+
+    @Test
+    public void loadsV007AuditLogsMigrationOnClasspath() {
+        String v007 = DatabaseMigrationRunner.loadClasspathResource("/db/migrations/V007__audit_logs_and_security_hardening.sql");
+        List<String> statements = DatabaseMigrationRunner.splitSqlStatements(v007);
+        assertEquals(2, statements.size());
+        assertTrue(statements.get(0).contains("CREATE TABLE IF NOT EXISTS audit_logs"));
+        assertEquals(64, DatabaseMigrationRunner.sha256Hex(v007).length());
+    }
 }

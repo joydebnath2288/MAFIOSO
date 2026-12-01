@@ -10,6 +10,8 @@ import com.mafioso.dto.UserResponse;
 import com.mafioso.model.AuthenticatedUser;
 import com.mafioso.model.User;
 import com.mafioso.service.AccountDisabledException;
+import com.mafioso.service.AuditLogService;
+import com.mafioso.service.AuditLogServiceImpl;
 import com.mafioso.service.AuthService;
 import com.mafioso.service.AuthServiceImpl;
 import com.mafioso.service.AuthenticationException;
@@ -29,6 +31,9 @@ import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
 import java.io.IOException;
 import java.sql.SQLException;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -42,13 +47,19 @@ public class AuthController extends HttpServlet {
     private static final Logger LOGGER = Logger.getLogger(AuthController.class.getName());
 
     private final transient AuthService authService;
+    private final transient AuditLogService auditLogService;
 
     public AuthController() {
-        this(new AuthServiceImpl());
+        this(new AuthServiceImpl(), new AuditLogServiceImpl());
     }
 
     public AuthController(AuthService authService) {
+        this(authService, new AuditLogServiceImpl());
+    }
+
+    public AuthController(AuthService authService, AuditLogService auditLogService) {
         this.authService = authService;
+        this.auditLogService = auditLogService;
     }
 
     @Override
@@ -194,11 +205,28 @@ public class AuthController extends HttpServlet {
             return;
         }
 
+        String clientIp = req.getRemoteAddr();
+        String attemptedEmail = loginRequest != null && loginRequest.getEmail() != null
+                ? loginRequest.getEmail().trim().toLowerCase(java.util.Locale.ROOT)
+                : null;
         try {
-            String clientIp = req.getRemoteAddr();
             User user = authService.authenticate(loginRequest, clientIp);
             String freshCsrfToken = SessionUtil.establishAuthenticatedSession(req, user);
             String redirectTo = authService.resolveDashboardRoute(user.getRole());
+
+            Map<String, Object> details = new LinkedHashMap<String, Object>();
+            details.put("email", user.getEmail());
+            details.put("role", user.getRole() != null ? user.getRole().name() : null);
+            auditLogService.recordSystem(
+                    user.getId(),
+                    user.getRole() != null ? user.getRole().name() : null,
+                    "AUTH_LOGIN",
+                    "USER",
+                    user.getId() != null ? user.getId().toString() : null,
+                    "SUCCESS",
+                    clientIp,
+                    details
+            );
 
             AuthResponse payload = new AuthResponse(
                     UserResponse.fromUser(user),
@@ -217,6 +245,16 @@ public class AuthController extends HttpServlet {
                     ApiResponse.validationError(ex.getMessage(), ex.getFieldErrors())
             );
         } catch (RateLimitException ex) {
+            auditLogService.recordSystem(
+                    null,
+                    null,
+                    "AUTH_LOGIN_RATE_LIMITED",
+                    "USER",
+                    null,
+                    "DENIED",
+                    clientIp,
+                    Collections.<String, Object>singletonMap("email", attemptedEmail)
+            );
             resp.setHeader("Retry-After", Long.toString(ex.getRetryAfterSeconds()));
             JsonUtil.writeJson(
                     resp,
@@ -224,12 +262,32 @@ public class AuthController extends HttpServlet {
                     ApiResponse.error("RATE_LIMITED", ex.getMessage())
             );
         } catch (AuthenticationException ex) {
+            auditLogService.recordSystem(
+                    null,
+                    null,
+                    "AUTH_LOGIN_FAILED",
+                    "USER",
+                    null,
+                    "FAILURE",
+                    clientIp,
+                    Collections.<String, Object>singletonMap("email", attemptedEmail)
+            );
             JsonUtil.writeJson(
                     resp,
                     HttpServletResponse.SC_UNAUTHORIZED,
                     ApiResponse.error("INVALID_CREDENTIALS", ex.getMessage())
             );
         } catch (AccountDisabledException ex) {
+            auditLogService.recordSystem(
+                    null,
+                    null,
+                    "AUTH_LOGIN_DISABLED",
+                    "USER",
+                    null,
+                    "DENIED",
+                    clientIp,
+                    Collections.<String, Object>singletonMap("email", attemptedEmail)
+            );
             JsonUtil.writeJson(
                     resp,
                     HttpServletResponse.SC_FORBIDDEN,
@@ -249,6 +307,15 @@ public class AuthController extends HttpServlet {
         AuthenticatedUser principal = SessionUtil.getAuthenticatedUser(req);
         if (principal != null) {
             ChatWebSocketManager.getInstance().disconnectUser(principal.getId(), "Signed out.");
+            auditLogService.record(
+                    principal,
+                    "AUTH_LOGOUT",
+                    "USER",
+                    Long.toString(principal.getId()),
+                    "SUCCESS",
+                    req.getRemoteAddr(),
+                    null
+            );
         }
         SessionUtil.invalidateSession(req, resp);
         JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,

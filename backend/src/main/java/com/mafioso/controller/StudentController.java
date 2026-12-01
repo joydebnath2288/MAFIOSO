@@ -559,6 +559,14 @@ public class StudentController extends HttpServlet {
             );
             JsonUtil.writeJson(resp, HttpServletResponse.SC_CREATED,
                     ApiResponse.ok("Document uploaded successfully.", saved));
+        } catch (SecurityException ex) {
+            LOGGER.log(Level.WARNING, "Security rejection during document upload", ex);
+            JsonUtil.writeJson(resp, HttpServletResponse.SC_FORBIDDEN,
+                    ApiResponse.error("FORBIDDEN", "Invalid document upload path."));
+        } catch (IOException ex) {
+            LOGGER.log(Level.SEVERE, "I/O error persisting student document upload", ex);
+            JsonUtil.writeJson(resp, HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
+                    ApiResponse.error("STORAGE_ERROR", "Unable to store uploaded document at this time."));
         }
     }
 }

@@ -17,6 +17,8 @@ import com.mafioso.dto.UpdateVisaChecklistItemRequest;
 import com.mafioso.model.AuthenticatedUser;
 import com.mafioso.service.ApplicationService;
 import com.mafioso.service.ApplicationServiceImpl;
+import com.mafioso.service.AuditLogService;
+import com.mafioso.service.AuditLogServiceImpl;
 import com.mafioso.service.AuthenticationException;
 import com.mafioso.service.ConflictException;
 import com.mafioso.service.ConsultationService;
@@ -78,6 +80,7 @@ public class ConsultantController extends HttpServlet {
     private final transient PaymentReceiptService paymentReceiptService;
     private final transient VisaChecklistService visaChecklistService;
     private final transient ConsultationService consultationService;
+    private final transient AuditLogService auditLogService;
 
     public ConsultantController() {
         this(
@@ -86,7 +89,8 @@ public class ConsultantController extends HttpServlet {
                 new PaymentServiceImpl(),
                 new PaymentReceiptServiceImpl(),
                 new VisaChecklistServiceImpl(),
-                new ConsultationServiceImpl()
+                new ConsultationServiceImpl(),
+                new AuditLogServiceImpl()
         );
     }
 
@@ -121,12 +125,31 @@ public class ConsultantController extends HttpServlet {
                                 PaymentReceiptService paymentReceiptService,
                                 VisaChecklistService visaChecklistService,
                                 ConsultationService consultationService) {
+        this(
+                applicationService,
+                documentService,
+                paymentService,
+                paymentReceiptService,
+                visaChecklistService,
+                consultationService,
+                new AuditLogServiceImpl()
+        );
+    }
+
+    public ConsultantController(ApplicationService applicationService,
+                                DocumentService documentService,
+                                PaymentService paymentService,
+                                PaymentReceiptService paymentReceiptService,
+                                VisaChecklistService visaChecklistService,
+                                ConsultationService consultationService,
+                                AuditLogService auditLogService) {
         this.applicationService = applicationService;
         this.documentService = documentService;
         this.paymentService = paymentService;
         this.paymentReceiptService = paymentReceiptService;
         this.visaChecklistService = visaChecklistService;
         this.consultationService = consultationService;
+        this.auditLogService = auditLogService;
     }
 
     @Override
@@ -313,6 +336,15 @@ public class ConsultantController extends HttpServlet {
                 }
                 ApplicationDocumentResponse reviewed =
                         documentService.reviewDocumentAsConsultant(principal.getId(), documentId, body);
+                auditLogService.record(
+                        principal,
+                        "DOCUMENT_REVIEWED",
+                        "APPLICATION_DOCUMENT",
+                        Long.toString(documentId),
+                        "SUCCESS",
+                        req.getRemoteAddr(),
+                        java.util.Collections.<String, Object>singletonMap("reviewStatus", reviewed.getReviewStatus())
+                );
                 JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
                         ApiResponse.ok("Document review updated.", reviewed));
                 return;

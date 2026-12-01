@@ -8,6 +8,7 @@ import com.mafioso.dto.ApplicationResponse;
 import com.mafioso.dto.ApplicationVisaChecklistItemResponse;
 import com.mafioso.dto.ApplicationVisaChecklistResponse;
 import com.mafioso.dto.AssignConsultantRequest;
+import com.mafioso.dto.AuditLogResponse;
 import com.mafioso.dto.ConsultantSummaryResponse;
 import com.mafioso.dto.ConsultationResponse;
 import com.mafioso.dto.CourseRequest;
@@ -35,6 +36,8 @@ import com.mafioso.service.AdminUserService;
 import com.mafioso.service.AdminUserServiceImpl;
 import com.mafioso.service.ApplicationService;
 import com.mafioso.service.ApplicationServiceImpl;
+import com.mafioso.service.AuditLogService;
+import com.mafioso.service.AuditLogServiceImpl;
 import com.mafioso.service.AuthenticationException;
 import com.mafioso.service.ConflictException;
 import com.mafioso.service.ConsultationService;
@@ -112,6 +115,7 @@ public class AdminController extends HttpServlet {
     private final transient VisaChecklistService visaChecklistService;
     private final transient AccommodationGuideService accommodationGuideService;
     private final transient ConsultationService consultationService;
+    private final transient AuditLogService auditLogService;
 
     public AdminController() {
         this(
@@ -123,7 +127,8 @@ public class AdminController extends HttpServlet {
                 new UkDirectoryServiceImpl(),
                 new VisaChecklistServiceImpl(),
                 new AccommodationGuideServiceImpl(),
-                new ConsultationServiceImpl()
+                new ConsultationServiceImpl(),
+                new AuditLogServiceImpl()
         );
     }
 
@@ -184,6 +189,30 @@ public class AdminController extends HttpServlet {
                            VisaChecklistService visaChecklistService,
                            AccommodationGuideService accommodationGuideService,
                            ConsultationService consultationService) {
+        this(
+                adminUserService,
+                applicationService,
+                documentService,
+                paymentService,
+                paymentReceiptService,
+                directoryService,
+                visaChecklistService,
+                accommodationGuideService,
+                consultationService,
+                new AuditLogServiceImpl()
+        );
+    }
+
+    public AdminController(AdminUserService adminUserService,
+                           ApplicationService applicationService,
+                           DocumentService documentService,
+                           PaymentService paymentService,
+                           PaymentReceiptService paymentReceiptService,
+                           UkDirectoryService directoryService,
+                           VisaChecklistService visaChecklistService,
+                           AccommodationGuideService accommodationGuideService,
+                           ConsultationService consultationService,
+                           AuditLogService auditLogService) {
         this.adminUserService = adminUserService;
         this.applicationService = applicationService;
         this.documentService = documentService;
@@ -193,6 +222,7 @@ public class AdminController extends HttpServlet {
         this.visaChecklistService = visaChecklistService;
         this.accommodationGuideService = accommodationGuideService;
         this.consultationService = consultationService;
+        this.auditLogService = auditLogService;
     }
 
     @Override
@@ -406,6 +436,18 @@ public class AdminController extends HttpServlet {
                 return;
             }
 
+            if ("/audit-logs".equals(subPath)) {
+                int page = ControllerSupport.parsePositiveInt(req.getParameter("page"), 1, "page");
+                int size = ControllerSupport.parsePageSizeParam(req, 20);
+                String action = req.getParameter("action");
+                String entityType = req.getParameter("entityType");
+                String outcome = req.getParameter("outcome");
+                PagedResponse<AuditLogResponse> result =
+                        auditLogService.listAuditLogs(action, entityType, outcome, page, size);
+                JsonUtil.writeJson(resp, HttpServletResponse.SC_OK, ApiResponse.ok(result));
+                return;
+            }
+
             JsonUtil.writeJson(resp, HttpServletResponse.SC_NOT_FOUND,
                     ApiResponse.error("NOT_FOUND", "Admin endpoint not found."));
         } catch (ValidationException | ForbiddenException | ResourceNotFoundException | AuthenticationException
@@ -433,6 +475,10 @@ public class AdminController extends HttpServlet {
                     return;
                 }
                 ConsultantSummaryResponse created = adminUserService.createConsultant(request);
+                auditLogService.record(principal, "CONSULTANT_CREATED", "USER",
+                        created.getId() != null ? created.getId().toString() : null,
+                        "SUCCESS", req.getRemoteAddr(),
+                        Collections.<String, Object>singletonMap("email", created.getEmail()));
                 JsonUtil.writeJson(resp, HttpServletResponse.SC_CREATED,
                         ApiResponse.ok("Consultant account created.", created));
                 return;
@@ -447,6 +493,9 @@ public class AdminController extends HttpServlet {
                 }
                 Map<String, Object> result =
                         applicationService.assignConsultant(principal.getId(), applicationId, request);
+                auditLogService.record(principal, "CONSULTANT_ASSIGNED", "APPLICATION",
+                        Long.toString(applicationId), "SUCCESS", req.getRemoteAddr(),
+                        Collections.<String, Object>singletonMap("consultantId", request.getConsultantId()));
                 JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
                         ApiResponse.ok("Consultant assigned to application.", result));
                 return;
@@ -456,6 +505,10 @@ public class AdminController extends HttpServlet {
             if (payVerifyMatcher.matches()) {
                 long paymentId = ControllerSupport.parsePathId(payVerifyMatcher.group(1));
                 PaymentDetailResponse verified = paymentService.verifyPendingPayment(principal, paymentId);
+                auditLogService.record(principal, "PAYMENT_VERIFIED_BY_ADMIN", "PAYMENT",
+                        Long.toString(paymentId), "SUCCESS", req.getRemoteAddr(),
+                        Collections.<String, Object>singletonMap("status",
+                                verified.getPayment() != null ? verified.getPayment().getPaymentStatus() : null));
                 JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
                         ApiResponse.ok("Gateway verification check completed.", verified));
                 return;
@@ -465,6 +518,10 @@ public class AdminController extends HttpServlet {
                 UniversityRequest request = readJsonOrBadRequest(req, resp, UniversityRequest.class);
                 if (request == null) return;
                 UniversityResponse created = directoryService.createUniversity(request);
+                auditLogService.record(principal, "UNIVERSITY_CREATED", "UNIVERSITY",
+                        created.getId() != null ? created.getId().toString() : null,
+                        "SUCCESS", req.getRemoteAddr(),
+                        Collections.<String, Object>singletonMap("name", created.getName()));
                 JsonUtil.writeJson(resp, HttpServletResponse.SC_CREATED,
                         ApiResponse.ok("University created.", created));
                 return;
@@ -474,6 +531,10 @@ public class AdminController extends HttpServlet {
                 CourseRequest request = readJsonOrBadRequest(req, resp, CourseRequest.class);
                 if (request == null) return;
                 CourseResponse created = directoryService.createCourse(request);
+                auditLogService.record(principal, "COURSE_CREATED", "COURSE",
+                        created.getId() != null ? created.getId().toString() : null,
+                        "SUCCESS", req.getRemoteAddr(),
+                        Collections.<String, Object>singletonMap("courseName", created.getCourseName()));
                 JsonUtil.writeJson(resp, HttpServletResponse.SC_CREATED,
                         ApiResponse.ok("Course created.", created));
                 return;
@@ -483,6 +544,10 @@ public class AdminController extends HttpServlet {
                 ScholarshipRequest request = readJsonOrBadRequest(req, resp, ScholarshipRequest.class);
                 if (request == null) return;
                 ScholarshipResponse created = directoryService.createScholarship(request);
+                auditLogService.record(principal, "SCHOLARSHIP_CREATED", "SCHOLARSHIP",
+                        created.getId() != null ? created.getId().toString() : null,
+                        "SUCCESS", req.getRemoteAddr(),
+                        Collections.<String, Object>singletonMap("title", created.getTitle()));
                 JsonUtil.writeJson(resp, HttpServletResponse.SC_CREATED,
                         ApiResponse.ok("Scholarship created.", created));
                 return;
@@ -492,6 +557,10 @@ public class AdminController extends HttpServlet {
                 VisaChecklistTemplateRequest request = readJsonOrBadRequest(req, resp, VisaChecklistTemplateRequest.class);
                 if (request == null) return;
                 VisaChecklistTemplateResponse created = visaChecklistService.createTemplate(request);
+                auditLogService.record(principal, "VISA_TEMPLATE_CREATED", "VISA_CHECKLIST_TEMPLATE",
+                        created.getId() != null ? created.getId().toString() : null,
+                        "SUCCESS", req.getRemoteAddr(),
+                        Collections.<String, Object>singletonMap("itemKey", created.getItemKey()));
                 JsonUtil.writeJson(resp, HttpServletResponse.SC_CREATED,
                         ApiResponse.ok("Visa checklist template created.", created));
                 return;
@@ -501,6 +570,10 @@ public class AdminController extends HttpServlet {
                 AccommodationGuideRequest request = readJsonOrBadRequest(req, resp, AccommodationGuideRequest.class);
                 if (request == null) return;
                 AccommodationGuideResponse created = accommodationGuideService.createGuide(request);
+                auditLogService.record(principal, "ACCOMMODATION_GUIDE_CREATED", "ACCOMMODATION_GUIDE",
+                        created.getId() != null ? created.getId().toString() : null,
+                        "SUCCESS", req.getRemoteAddr(),
+                        Collections.<String, Object>singletonMap("title", created.getTitle()));
                 JsonUtil.writeJson(resp, HttpServletResponse.SC_CREATED,
                         ApiResponse.ok("Accommodation guide created.", created));
                 return;
@@ -547,6 +620,9 @@ public class AdminController extends HttpServlet {
                 if (body == null) return;
                 long studentId = ControllerSupport.parsePathId(studentStatusMatcher.group(1));
                 UserResponse updated = adminUserService.updateStudentStatus(studentId, body.getStatus(), principal.getId());
+                auditLogService.record(principal, "STUDENT_STATUS_UPDATED", "USER",
+                        Long.toString(studentId), "SUCCESS", req.getRemoteAddr(),
+                        Collections.<String, Object>singletonMap("status", updated.getStatus()));
                 JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
                         ApiResponse.ok("Student account status updated.", updated));
                 return;
@@ -558,6 +634,9 @@ public class AdminController extends HttpServlet {
                 long consultantId = ControllerSupport.parsePathId(consultantStatusMatcher.group(1));
                 ConsultantSummaryResponse updated =
                         adminUserService.updateConsultantStatus(consultantId, body.getStatus(), principal.getId());
+                auditLogService.record(principal, "CONSULTANT_STATUS_UPDATED", "USER",
+                        Long.toString(consultantId), "SUCCESS", req.getRemoteAddr(),
+                        Collections.<String, Object>singletonMap("status", updated.getStatus()));
                 JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
                         ApiResponse.ok("Consultant account status updated.", updated));
                 return;
@@ -569,6 +648,9 @@ public class AdminController extends HttpServlet {
                 long applicationId = ControllerSupport.parsePathId(appStatusMatcher.group(1));
                 Map<String, Object> result =
                         applicationService.updateAdminApplicationStatus(principal.getId(), applicationId, body);
+                auditLogService.record(principal, "APPLICATION_STATUS_UPDATED", "APPLICATION",
+                        Long.toString(applicationId), "SUCCESS", req.getRemoteAddr(),
+                        Collections.<String, Object>singletonMap("status", body.getStatus()));
                 JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
                         ApiResponse.ok("Application status updated.", result));
                 return;
@@ -580,6 +662,9 @@ public class AdminController extends HttpServlet {
                 long documentId = ControllerSupport.parsePathId(docReviewMatcher.group(1));
                 ApplicationDocumentResponse reviewed =
                         documentService.reviewDocumentAsAdmin(principal.getId(), documentId, body);
+                auditLogService.record(principal, "DOCUMENT_REVIEWED", "APPLICATION_DOCUMENT",
+                        Long.toString(documentId), "SUCCESS", req.getRemoteAddr(),
+                        Collections.<String, Object>singletonMap("reviewStatus", reviewed.getReviewStatus()));
                 JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
                         ApiResponse.ok("Document review updated.", reviewed));
                 return;
@@ -590,6 +675,9 @@ public class AdminController extends HttpServlet {
                 if (body == null) return;
                 long universityId = ControllerSupport.parsePathId(univMatcher.group(1));
                 UniversityResponse updated = directoryService.updateUniversity(universityId, body);
+                auditLogService.record(principal, "UNIVERSITY_UPDATED", "UNIVERSITY",
+                        Long.toString(universityId), "SUCCESS", req.getRemoteAddr(),
+                        Collections.<String, Object>singletonMap("name", updated.getName()));
                 JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
                         ApiResponse.ok("University updated.", updated));
                 return;
@@ -600,6 +688,9 @@ public class AdminController extends HttpServlet {
                 if (body == null) return;
                 long courseId = ControllerSupport.parsePathId(courseMatcher.group(1));
                 CourseResponse updated = directoryService.updateCourse(courseId, body);
+                auditLogService.record(principal, "COURSE_UPDATED", "COURSE",
+                        Long.toString(courseId), "SUCCESS", req.getRemoteAddr(),
+                        Collections.<String, Object>singletonMap("courseName", updated.getCourseName()));
                 JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
                         ApiResponse.ok("Course updated.", updated));
                 return;
@@ -610,6 +701,9 @@ public class AdminController extends HttpServlet {
                 if (body == null) return;
                 long scholarshipId = ControllerSupport.parsePathId(scholarshipMatcher.group(1));
                 ScholarshipResponse updated = directoryService.updateScholarship(scholarshipId, body);
+                auditLogService.record(principal, "SCHOLARSHIP_UPDATED", "SCHOLARSHIP",
+                        Long.toString(scholarshipId), "SUCCESS", req.getRemoteAddr(),
+                        Collections.<String, Object>singletonMap("title", updated.getTitle()));
                 JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
                         ApiResponse.ok("Scholarship updated.", updated));
                 return;
@@ -620,6 +714,9 @@ public class AdminController extends HttpServlet {
                 if (body == null) return;
                 long templateId = ControllerSupport.parsePathId(visaTemplateMatcher.group(1));
                 VisaChecklistTemplateResponse updated = visaChecklistService.updateTemplate(templateId, body);
+                auditLogService.record(principal, "VISA_TEMPLATE_UPDATED", "VISA_CHECKLIST_TEMPLATE",
+                        Long.toString(templateId), "SUCCESS", req.getRemoteAddr(),
+                        Collections.<String, Object>singletonMap("itemKey", updated.getItemKey()));
                 JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
                         ApiResponse.ok("Visa checklist template updated.", updated));
                 return;
@@ -691,6 +788,8 @@ public class AdminController extends HttpServlet {
                 String note = req.getParameter("note");
                 Map<String, Object> result =
                         applicationService.removeConsultantAssignment(principal.getId(), applicationId, note);
+                auditLogService.record(principal, "CONSULTANT_UNASSIGNED", "APPLICATION",
+                        Long.toString(applicationId), "SUCCESS", req.getRemoteAddr(), null);
                 JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
                         ApiResponse.ok("Consultant assignment removed.", result));
                 return;
@@ -699,6 +798,8 @@ public class AdminController extends HttpServlet {
             if (univMatcher.matches()) {
                 long universityId = ControllerSupport.parsePathId(univMatcher.group(1));
                 directoryService.deleteUniversity(universityId);
+                auditLogService.record(principal, "UNIVERSITY_DELETED", "UNIVERSITY",
+                        Long.toString(universityId), "SUCCESS", req.getRemoteAddr(), null);
                 JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
                         ApiResponse.ok("University deleted.", Collections.singletonMap("id", Long.valueOf(universityId))));
                 return;
@@ -707,6 +808,8 @@ public class AdminController extends HttpServlet {
             if (courseMatcher.matches()) {
                 long courseId = ControllerSupport.parsePathId(courseMatcher.group(1));
                 directoryService.deleteCourse(courseId);
+                auditLogService.record(principal, "COURSE_DELETED", "COURSE",
+                        Long.toString(courseId), "SUCCESS", req.getRemoteAddr(), null);
                 JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
                         ApiResponse.ok("Course deleted.", Collections.singletonMap("id", Long.valueOf(courseId))));
                 return;
@@ -715,6 +818,8 @@ public class AdminController extends HttpServlet {
             if (scholarshipMatcher.matches()) {
                 long scholarshipId = ControllerSupport.parsePathId(scholarshipMatcher.group(1));
                 directoryService.deleteScholarship(scholarshipId);
+                auditLogService.record(principal, "SCHOLARSHIP_DELETED", "SCHOLARSHIP",
+                        Long.toString(scholarshipId), "SUCCESS", req.getRemoteAddr(), null);
                 JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
                         ApiResponse.ok("Scholarship deleted.", Collections.singletonMap("id", Long.valueOf(scholarshipId))));
                 return;
@@ -723,6 +828,8 @@ public class AdminController extends HttpServlet {
             if (visaTemplateMatcher.matches()) {
                 long templateId = ControllerSupport.parsePathId(visaTemplateMatcher.group(1));
                 visaChecklistService.deleteTemplate(templateId);
+                auditLogService.record(principal, "VISA_TEMPLATE_DELETED", "VISA_CHECKLIST_TEMPLATE",
+                        Long.toString(templateId), "SUCCESS", req.getRemoteAddr(), null);
                 JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
                         ApiResponse.ok("Visa checklist template deleted.", Collections.singletonMap("id", Long.valueOf(templateId))));
                 return;
@@ -731,6 +838,8 @@ public class AdminController extends HttpServlet {
             if (accommodationMatcher.matches()) {
                 long guideId = ControllerSupport.parsePathId(accommodationMatcher.group(1));
                 accommodationGuideService.deleteGuide(guideId);
+                auditLogService.record(principal, "ACCOMMODATION_GUIDE_DELETED", "ACCOMMODATION_GUIDE",
+                        Long.toString(guideId), "SUCCESS", req.getRemoteAddr(), null);
                 JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
                         ApiResponse.ok("Accommodation guide deleted.", Collections.singletonMap("id", Long.valueOf(guideId))));
                 return;

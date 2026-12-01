@@ -68,6 +68,12 @@ public final class DatabaseMigrationRunner {
                     "Milestone 7 UK study services, visa checklists, accommodation, and consultations",
                     "V006__uk_study_services_schema.sql",
                     "/db/migrations/V006__uk_study_services_schema.sql"
+            ),
+            new MigrationSpec(
+                    "V007",
+                    "Milestone 8 security audit logging and production hardening",
+                    "V007__audit_logs_and_security_hardening.sql",
+                    "/db/migrations/V007__audit_logs_and_security_hardening.sql"
             )
     ));
 

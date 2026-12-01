@@ -1,0 +1,146 @@
+name: mafioso
+
+services:
+  db:
+    image: mysql:8.0.46-oraclelinux9
+    restart: unless-stopped
+    # Strictly isolated on mafioso_internal; NEVER bind a host port in production
+    expose:
+      - "3306"
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:?DB_NAME must be set}
+      MYSQL_USER: ${DB_USER:?DB_USER must be set}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD must be set}
+    volumes:
+      - mafioso_mysql_data:/var/lib/mysql
+      - ./database/init:/docker-entrypoint-initdb.d:ro
+      - ./database/schema.sql:/opt/mafioso/db/schema.sql:ro
+      - ./database/seed.sql:/opt/mafioso/db/seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysql -h 127.0.0.1 -u\"$$MYSQL_USER\" -p\"$$MYSQL_PASSWORD\" -e \"SELECT 1\" \"$$MYSQL_DATABASE\" >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    mem_limit: 1024m
+    cpus: "1.0"
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+    networks:
+      - mafioso_internal
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    # Never expose port 8080 publicly in production; accessible only via Nginx proxy
+    expose:
+      - "8080"
+    environment:
+      APP_ENV: production
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:?DB_NAME must be set}
+      DB_USER: ${DB_USER:?DB_USER must be set}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set}
+      DB_USE_SSL: ${DB_USE_SSL:-false}
+      STORAGE_UPLOAD_DIR: ${STORAGE_UPLOAD_DIR:-/var/mafioso/storage/documents}
+      STORAGE_MAX_FILE_BYTES: ${STORAGE_MAX_FILE_BYTES:-10485760}
+      SESSION_TIMEOUT_MINUTES: ${SESSION_TIMEOUT_MINUTES:-30}
+      SESSION_TIMEOUT_SECONDS: ${SESSION_TIMEOUT_SECONDS:-}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-true}
+      AUTH_BCRYPT_COST: ${AUTH_BCRYPT_COST:-12}
+      AUTH_RATE_LIMIT_ENABLED: ${AUTH_RATE_LIMIT_ENABLED:-true}
+      AUTH_RATE_LIMIT_MAX_ATTEMPTS: ${AUTH_RATE_LIMIT_MAX_ATTEMPTS:-5}
+      AUTH_RATE_LIMIT_IP_MAX_ATTEMPTS: ${AUTH_RATE_LIMIT_IP_MAX_ATTEMPTS:-25}
+      AUTH_RATE_LIMIT_WINDOW_SECONDS: ${AUTH_RATE_LIMIT_WINDOW_SECONDS:-300}
+      AUTH_RATE_LIMIT_LOCKOUT_SECONDS: ${AUTH_RATE_LIMIT_LOCKOUT_SECONDS:-300}
+      MAFIOSO_BOOTSTRAP_ADMIN_ENABLED: ${MAFIOSO_BOOTSTRAP_ADMIN_ENABLED:-false}
+      MAFIOSO_BOOTSTRAP_ADMIN_NAME: ${MAFIOSO_BOOTSTRAP_ADMIN_NAME:-}
+      MAFIOSO_BOOTSTRAP_ADMIN_EMAIL: ${MAFIOSO_BOOTSTRAP_ADMIN_EMAIL:-}
+      MAFIOSO_BOOTSTRAP_ADMIN_PASSWORD: ${MAFIOSO_BOOTSTRAP_ADMIN_PASSWORD:-}
+      APP_PUBLIC_BASE_URL: ${APP_PUBLIC_BASE_URL:?APP_PUBLIC_BASE_URL must be set}
+      WS_ALLOWED_ORIGINS: ${WS_ALLOWED_ORIGINS:?WS_ALLOWED_ORIGINS must be set}
+      WS_ALLOW_EMPTY_ORIGIN: ${WS_ALLOW_EMPTY_ORIGIN:-false}
+      SSLCOMMERZ_STORE_ID: ${SSLCOMMERZ_STORE_ID:?SSLCOMMERZ_STORE_ID must be set}
+      SSLCOMMERZ_STORE_PASSWORD: ${SSLCOMMERZ_STORE_PASSWORD:?SSLCOMMERZ_STORE_PASSWORD must be set}
+      SSLCOMMERZ_SANDBOX: ${SSLCOMMERZ_SANDBOX:-false}
+      SSLCOMMERZ_SESSION_URL: ${SSLCOMMERZ_SESSION_URL:-}
+      SSLCOMMERZ_VALIDATION_URL: ${SSLCOMMERZ_VALIDATION_URL:-}
+      SSLCOMMERZ_TX_QUERY_URL: ${SSLCOMMERZ_TX_QUERY_URL:-}
+      SSLCOMMERZ_SUCCESS_URL: ${SSLCOMMERZ_SUCCESS_URL:-}
+      SSLCOMMERZ_FAIL_URL: ${SSLCOMMERZ_FAIL_URL:-}
+      SSLCOMMERZ_CANCEL_URL: ${SSLCOMMERZ_CANCEL_URL:-}
+      SSLCOMMERZ_IPN_URL: ${SSLCOMMERZ_IPN_URL:-}
+      PAYMENT_FRONTEND_RETURN_URL: ${PAYMENT_FRONTEND_RETURN_URL:-}
+    volumes:
+      - mafioso_student_documents:${STORAGE_UPLOAD_DIR:-/var/mafioso/storage/documents}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/api/v1/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    mem_limit: 1024m
+    cpus: "1.5"
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+    networks:
+      - mafioso_internal
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_APP_NAME: ${VITE_APP_NAME:-MAFIOSO}
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-}
+    restart: unless-stopped
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?APP_DOMAIN must be set}
+      NGINX_ENVSUBST_FILTER: APP_DOMAIN
+    ports:
+      - "${APP_HTTP_PORT:-80}:80"
+      - "${APP_HTTPS_PORT:-443}:443"
+    volumes:
+      - ./frontend/nginx/prod.conf:/etc/nginx/templates/default.conf.template:ro
+      - ${LETSENCRYPT_DIR:-/etc/letsencrypt}:/etc/letsencrypt:ro
+      - mafioso_certbot_webroot:/var/www/certbot
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80/nginx-health >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    mem_limit: 256m
+    cpus: "0.5"
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+    networks:
+      - mafioso_internal
+
+networks:
+  mafioso_internal:
+    driver: bridge
+
+volumes:
+  mafioso_mysql_data:
+  mafioso_student_documents:
+  mafioso_certbot_webroot:

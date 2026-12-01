@@ -25,9 +25,14 @@ import java.util.logging.Logger;
 public class HealthWebSocketEndpoint {
 
     private static final Logger LOGGER = Logger.getLogger(HealthWebSocketEndpoint.class.getName());
+    private static final int MAX_TEXT_BUFFER_BYTES = 4096;
+    private static final long MAX_IDLE_TIMEOUT_MS = 60_000L;
 
     @OnOpen
     public void onOpen(Session session) throws IOException {
+        session.setMaxTextMessageBufferSize(MAX_TEXT_BUFFER_BYTES);
+        session.setMaxBinaryMessageBufferSize(1024);
+        session.setMaxIdleTimeout(MAX_IDLE_TIMEOUT_MS);
         sendEvent(session, "ws-connected", "CONNECTED");
     }
 

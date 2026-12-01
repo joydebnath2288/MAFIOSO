@@ -32,7 +32,26 @@ public class DatabaseConfigTest {
         assertEquals("mafioso_db", config.getDatabaseName());
         assertFalse(config.isUseSsl());
         assertTrue(jdbcUrl.startsWith("jdbc:mysql://db:3306/mafioso_db?"));
+        assertTrue(jdbcUrl.contains("allowPublicKeyRetrieval=true"));
         assertFalse(jdbcUrl.contains("localhost"));
+    }
+
+    @Test
+    public void disablesPublicKeyRetrievalWhenDatabaseSslIsEnabled() {
+        Map<String, String> env = new HashMap<String, String>();
+        env.put("DB_HOST", "db");
+        env.put("DB_PORT", "3306");
+        env.put("DB_NAME", "mafioso_db");
+        env.put("DB_USER", "mafioso_user");
+        env.put("DB_PASSWORD", "secret_value");
+        env.put("DB_USE_SSL", "true");
+
+        DatabaseConfig config = DatabaseConfig.fromMap(env);
+        String jdbcUrl = config.buildJdbcUrl();
+
+        assertTrue(config.isUseSsl());
+        assertTrue(jdbcUrl.contains("useSSL=true"));
+        assertTrue(jdbcUrl.contains("allowPublicKeyRetrieval=false"));
     }
 
     @Test(expected = IllegalStateException.class)

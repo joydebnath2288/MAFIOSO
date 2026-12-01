@@ -9,4 +9,4 @@
 | **Milestone 5** | SSLCOMMERZ Payment Integration (Orders, Sessions, IPN, Order Validation, Receipts) | Completed |
 | **Milestone 6** | Real-Time Live Chat (`/ws/chat`, Session Auth, Conversations, Persistent Messages, Unread Notifications) | Completed |
 | **Milestone 7** | UK Study Services (Universities & Courses Directory, Scholarships & Finder, Application-Linked UK Visa Checklists, Accommodation Guidance, Consultation Scheduling) | Completed |
-| **Milestone 8** | Production HTTPS/Domain Deployment, Automated Server Backups, and Security Audit Hardening ([Milestone 8 Plan](MILESTONE_8_PLAN.md)) | Pending |
+| **Milestone 8** | Production HTTPS/Domain Deployment, Automated Server Backups, Audit Logging, and Security Hardening ([Milestone 8 Plan](MILESTONE_8_PLAN.md), [Production Deployment Guide](PRODUCTION_DEPLOYMENT.md)) | Completed |

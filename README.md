@@ -2,8 +2,8 @@
 
 MAFIOSO is a modular monolithic web platform supporting Bangladeshi students applying for BSc and MSc programmes at universities in the United Kingdom.
 
-> **Current Status:** Milestone 2 — Authentication, Session Security, CSRF Protection, and Role-Based Authorization.
-> University management, document workflows, SSLCOMMERZ payments, and live chat will be implemented in upcoming milestones.
+> **Current Status:** Milestone 8 — Production Readiness, Security Hardening, Audit Logging, Automated Backups, Testing & Deployment Complete.
+> All Milestones 1–8 are implemented and verified.
 
 ## Technology Stack
 
@@ -39,6 +39,8 @@ Open `http://localhost` for the landing page and `http://localhost/health` for l
 
 ## Documentation
 
+- [Production Deployment Guide](docs/PRODUCTION_DEPLOYMENT.md)
+- [Security Checklist & Hardening Summary](docs/SECURITY_CHECKLIST.md)
 - [Running MAFIOSO: Docker On/Off & Local Setup Without Docker](docs/LOCAL_AND_DOCKER_RUN_GUIDE.md)
 - [Authentication, CSRF & Admin Bootstrap Guide](docs/AUTHENTICATION_AND_SECURITY.md)
 - [Docker Setup Guide for New PCs](docs/DOCKER_SETUP_GUIDE.md)

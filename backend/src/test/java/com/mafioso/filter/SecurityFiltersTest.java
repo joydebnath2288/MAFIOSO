@@ -201,6 +201,30 @@ public class SecurityFiltersTest {
         assertTrue(okPassed.get());
     }
 
+    @Test
+    public void securityHeadersFilterAppliesDefensiveHeaders() throws Exception {
+        SecurityHeadersFilter filter = new SecurityHeadersFilter();
+        Map<String, String> capturedHeaders = new HashMap<String, String>();
+        HttpServletResponse resp = (HttpServletResponse) Proxy.newProxyInstance(
+                HttpServletResponse.class.getClassLoader(),
+                new Class<?>[]{HttpServletResponse.class},
+                (proxy, method, args) -> {
+                    if ("setHeader".equals(method.getName()) && args != null && args.length == 2) {
+                        capturedHeaders.put((String) args[0], (String) args[1]);
+                    }
+                    return null;
+                }
+        );
+        AtomicBoolean passed = new AtomicBoolean(false);
+        filter.doFilter(mockRequest("GET", "/api/v1/health", null, null), resp, (r, s) -> passed.set(true));
+
+        assertTrue(passed.get());
+        assertEquals("nosniff", capturedHeaders.get("X-Content-Type-Options"));
+        assertEquals("SAMEORIGIN", capturedHeaders.get("X-Frame-Options"));
+        assertEquals("strict-origin-when-cross-origin", capturedHeaders.get("Referrer-Policy"));
+        assertEquals("camera=(), microphone=(), geolocation=()", capturedHeaders.get("Permissions-Policy"));
+    }
+
     private static HttpServletRequest mockRequest(String method,
                                                   String uri,
                                                   MockSession session,

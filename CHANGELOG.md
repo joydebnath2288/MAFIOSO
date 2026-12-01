@@ -2,6 +2,21 @@
 
 All notable changes to MAFIOSO are documented in this file.
 
+## [0.8.0] - 2026-12-01 — Milestone 8: Production Readiness, Security Hardening, Testing & Deployment
+
+### Added
+- Forward-only `V007__audit_logs_and_security_hardening.sql` migration creating `audit_logs` table, paired with `AuditLog`, `AuditLogResponse`, `AuditLogDAO`/`AuditLogDAOImpl`, `AuditLogService`/`AuditLogServiceImpl` (with secret redaction and fail-safe persistence), and `GET /api/v1/admin/audit-logs`.
+- Audit event recording across authentication, consultant provisioning/assignment, account status changes, document reviews, payment callbacks/verifications, and UK study services CRUD.
+- Production deployment stack: `compose.prod.yaml`, `.env.production.example`, `frontend/nginx/prod.conf` (HTTP->HTTPS redirect, ACME challenge, TLS 1.2/1.3, HSTS, CSP, rate limiting, `wss://` proxy), and hardened `backend/tomcat/server.xml` (`ErrorReportValve`, `RemoteIpValve`, non-root `mafioso` user in `backend/Dockerfile`).
+- Fallback `ApiErrorServlet` and `WEB-INF/web.xml` `<error-page>` JSON error handlers suppressing stack traces and server version disclosures.
+- Operational scripts under `scripts/ops/`: `backup-db.sh/.ps1`, `backup-documents.sh/.ps1`, `restore-db.sh/.ps1`, and `smoke-test.sh/.ps1`.
+- Documentation: `docs/PRODUCTION_DEPLOYMENT.md` and `docs/SECURITY_CHECKLIST.md`.
+
+### Security
+- Enforced TLS 1.2+ (`SSLSocketFactory`), live-mode HTTPS checks, and URL credential redaction on `IOException` in `SslCommerzHttpClient`.
+- Enforced strict non-empty `Origin` checks in `WebSocketOriginUtil` when `APP_ENV=production` and disabled `allowPublicKeyRetrieval` when `DB_USE_SSL=true`.
+- Added `Permissions-Policy` and HTTPS `Strict-Transport-Security` in `SecurityHeadersFilter`, and moved theme initialization out of inline `<script>` to `/theme-init.js` for strict `script-src 'self'` CSP.
+
 ## [0.7.0] - 2026-11-30 — Milestone 7: UK Study Services
 
 ### Added

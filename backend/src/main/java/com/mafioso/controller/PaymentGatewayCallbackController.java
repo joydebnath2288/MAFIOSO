@@ -1,6 +1,8 @@
 package com.mafioso.controller;
 
 import com.mafioso.dto.ApiResponse;
+import com.mafioso.service.AuditLogService;
+import com.mafioso.service.AuditLogServiceImpl;
 import com.mafioso.service.PaymentService;
 import com.mafioso.service.PaymentServiceImpl;
 import com.mafioso.util.JsonUtil;
@@ -30,13 +32,19 @@ public class PaymentGatewayCallbackController extends HttpServlet {
     private static final Logger LOGGER = Logger.getLogger(PaymentGatewayCallbackController.class.getName());
 
     private final transient PaymentService paymentService;
+    private final transient AuditLogService auditLogService;
 
     public PaymentGatewayCallbackController() {
-        this(new PaymentServiceImpl());
+        this(new PaymentServiceImpl(), new AuditLogServiceImpl());
     }
 
     public PaymentGatewayCallbackController(PaymentService paymentService) {
+        this(paymentService, new AuditLogServiceImpl());
+    }
+
+    public PaymentGatewayCallbackController(PaymentService paymentService, AuditLogService auditLogService) {
         this.paymentService = paymentService;
+        this.auditLogService = auditLogService;
     }
 
     @Override
@@ -78,10 +86,19 @@ public class PaymentGatewayCallbackController extends HttpServlet {
             PaymentService.GatewayCallbackOutcome outcome;
             if ("/success".equals(subPath)) {
                 outcome = paymentService.handleSuccessCallback(params, fallbackBaseUrl);
+                auditLogService.recordSystem(null, "GATEWAY", "PAYMENT_SUCCESS_CALLBACK", "PAYMENT",
+                        outcome.getTransactionId(), "SUCCESS", req.getRemoteAddr(),
+                        java.util.Collections.<String, Object>singletonMap("outcome", outcome.getOutcome()));
             } else if ("/fail".equals(subPath)) {
                 outcome = paymentService.handleFailCallback(params, fallbackBaseUrl);
+                auditLogService.recordSystem(null, "GATEWAY", "PAYMENT_FAIL_CALLBACK", "PAYMENT",
+                        outcome.getTransactionId(), "FAILURE", req.getRemoteAddr(),
+                        java.util.Collections.<String, Object>singletonMap("outcome", outcome.getOutcome()));
             } else if ("/cancel".equals(subPath)) {
                 outcome = paymentService.handleCancelCallback(params, fallbackBaseUrl);
+                auditLogService.recordSystem(null, "GATEWAY", "PAYMENT_CANCEL_CALLBACK", "PAYMENT",
+                        outcome.getTransactionId(), "FAILURE", req.getRemoteAddr(),
+                        java.util.Collections.<String, Object>singletonMap("outcome", outcome.getOutcome()));
             } else {
                 JsonUtil.writeJson(resp, HttpServletResponse.SC_NOT_FOUND,
                         ApiResponse.error("NOT_FOUND", "Payment callback endpoint not found."));
@@ -107,6 +124,9 @@ public class PaymentGatewayCallbackController extends HttpServlet {
             payload.put("duplicate", Boolean.valueOf(outcome.isDuplicate()));
 
             if (!outcome.isAccepted()) {
+                auditLogService.recordSystem(null, "GATEWAY", "PAYMENT_IPN_REJECTED", "PAYMENT",
+                        outcome.getTransactionId(), "FAILURE", req.getRemoteAddr(),
+                        java.util.Collections.<String, Object>singletonMap("status", outcome.getStatus()));
                 int code = "NOT_FOUND".equals(outcome.getStatus())
                         ? HttpServletResponse.SC_NOT_FOUND
                         : HttpServletResponse.SC_BAD_REQUEST;
@@ -115,6 +135,8 @@ public class PaymentGatewayCallbackController extends HttpServlet {
                 return;
             }
 
+            auditLogService.recordSystem(null, "GATEWAY", "PAYMENT_IPN_PROCESSED", "PAYMENT",
+                    outcome.getTransactionId(), "SUCCESS", req.getRemoteAddr(), payload);
             JsonUtil.writeJson(resp, HttpServletResponse.SC_OK,
                     ApiResponse.ok(outcome.getMessage(), payload));
         } catch (SQLException ex) {

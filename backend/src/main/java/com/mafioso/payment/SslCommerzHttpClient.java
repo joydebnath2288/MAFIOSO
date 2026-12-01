@@ -4,6 +4,10 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.mafioso.service.PaymentGatewayException;
 import com.mafioso.util.JsonUtil;
 
+import javax.net.ssl.HttpsURLConnection;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLSocket;
+import javax.net.ssl.SSLSocketFactory;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -11,22 +15,29 @@ import java.io.OutputStream;
 import java.io.UnsupportedEncodingException;
 import java.math.BigDecimal;
 import java.net.HttpURLConnection;
+import java.net.InetAddress;
+import java.net.Socket;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
  * Pure Java 8 {@link HttpURLConnection} client for SSLCOMMERZ v4 Hosted Checkout
- * Session API and Order Validation API.
+ * Session API and Order Validation API with explicit TLS 1.2+ enforcement.
  */
 public class SslCommerzHttpClient implements SslCommerzClient {
 
     private static final Logger LOGGER = Logger.getLogger(SslCommerzHttpClient.class.getName());
     private static final int MAX_RESPONSE_BYTES = 262144;
+    private static final SSLSocketFactory TLS_12_PLUS_FACTORY = createTls12PlusSocketFactory();
 
     @Override
     public SessionInitResult initiateSession(SessionInitRequest req) {
@@ -131,7 +142,7 @@ public class SslCommerzHttpClient implements SslCommerzClient {
         HttpURLConnection conn = null;
         try {
             URL url = new URL(fullUrl);
-            conn = (HttpURLConnection) url.openConnection();
+            conn = openConfiguredConnection(url);
             conn.setRequestMethod("GET");
             conn.setConnectTimeout(SslCommerzConfig.getConnectTimeoutMs());
             conn.setReadTimeout(SslCommerzConfig.getReadTimeoutMs());
@@ -168,8 +179,10 @@ public class SslCommerzHttpClient implements SslCommerzClient {
                     rawJson
             );
         } catch (IOException ex) {
-            LOGGER.log(Level.WARNING, "Failed querying SSLCOMMERZ Order Validation API", ex);
-            return unreachableResult("SSLCOMMERZ Order Validation API unreachable: " + ex.getMessage());
+            // Never log raw exception message/stack if it could contain query string credentials
+            LOGGER.log(Level.WARNING, "Failed querying SSLCOMMERZ Order Validation API ({0})",
+                    ex.getClass().getSimpleName());
+            return unreachableResult("SSLCOMMERZ Order Validation API unreachable.");
         } finally {
             if (conn != null) {
                 conn.disconnect();
@@ -184,7 +197,7 @@ public class SslCommerzHttpClient implements SslCommerzClient {
         HttpURLConnection conn = null;
         try {
             URL url = new URL(targetUrl);
-            conn = (HttpURLConnection) url.openConnection();
+            conn = openConfiguredConnection(url);
             conn.setRequestMethod("POST");
             conn.setDoOutput(true);
             conn.setConnectTimeout(SslCommerzConfig.getConnectTimeoutMs());
@@ -290,5 +303,92 @@ public class SslCommerzHttpClient implements SslCommerzClient {
                 false, null, null, null, null, null, null, null,
                 null, null, null, null, null, error, null
         );
+    }
+
+    private static HttpURLConnection openConfiguredConnection(URL url) throws IOException {
+        String protocol = url.getProtocol() == null ? "" : url.getProtocol().toLowerCase(Locale.ROOT);
+        if (!SslCommerzConfig.isSandbox() && !"https".equals(protocol)) {
+            throw new PaymentGatewayException("Live SSLCOMMERZ communication requires HTTPS.");
+        }
+        HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+        conn.setInstanceFollowRedirects(false);
+        if (conn instanceof HttpsURLConnection && TLS_12_PLUS_FACTORY != null) {
+            ((HttpsURLConnection) conn).setSSLSocketFactory(TLS_12_PLUS_FACTORY);
+        }
+        return conn;
+    }
+
+    private static SSLSocketFactory createTls12PlusSocketFactory() {
+        try {
+            SSLContext context = SSLContext.getInstance("TLSv1.2");
+            context.init(null, null, null);
+            return new Tls12PlusSocketFactory(context.getSocketFactory());
+        } catch (GeneralSecurityException ex) {
+            LOGGER.log(Level.WARNING, "Unable to initialize TLS 1.2+ socket factory; falling back to JVM default", ex);
+            return null;
+        }
+    }
+
+    private static final class Tls12PlusSocketFactory extends SSLSocketFactory {
+        private final SSLSocketFactory delegate;
+
+        private Tls12PlusSocketFactory(SSLSocketFactory delegate) {
+            this.delegate = delegate;
+        }
+
+        @Override
+        public String[] getDefaultCipherSuites() {
+            return delegate.getDefaultCipherSuites();
+        }
+
+        @Override
+        public String[] getSupportedCipherSuites() {
+            return delegate.getSupportedCipherSuites();
+        }
+
+        @Override
+        public Socket createSocket(Socket s, String host, int port, boolean autoClose) throws IOException {
+            return enforceProtocols(delegate.createSocket(s, host, port, autoClose));
+        }
+
+        @Override
+        public Socket createSocket(String host, int port) throws IOException {
+            return enforceProtocols(delegate.createSocket(host, port));
+        }
+
+        @Override
+        public Socket createSocket(String host, int port, InetAddress localHost, int localPort) throws IOException {
+            return enforceProtocols(delegate.createSocket(host, port, localHost, localPort));
+        }
+
+        @Override
+        public Socket createSocket(InetAddress host, int port) throws IOException {
+            return enforceProtocols(delegate.createSocket(host, port));
+        }
+
+        @Override
+        public Socket createSocket(InetAddress address, int port, InetAddress localAddress, int localPort)
+                throws IOException {
+            return enforceProtocols(delegate.createSocket(address, port, localAddress, localPort));
+        }
+
+        private static Socket enforceProtocols(Socket socket) {
+            if (socket instanceof SSLSocket) {
+                SSLSocket sslSocket = (SSLSocket) socket;
+                String[] supported = sslSocket.getSupportedProtocols();
+                if (supported != null) {
+                    List<String> allowed = new ArrayList<String>();
+                    for (String p : supported) {
+                        if ("TLSv1.2".equals(p) || "TLSv1.3".equals(p)) {
+                            allowed.add(p);
+                        }
+                    }
+                    if (!allowed.isEmpty()) {
+                        sslSocket.setEnabledProtocols(allowed.toArray(new String[allowed.size()]));
+                    }
+                }
+            }
+            return socket;
+        }
     }
 }

@@ -105,11 +105,12 @@ public final class DatabaseConfig {
 
     public String buildJdbcUrl() {
         return String.format(
-                "jdbc:mysql://%s:%d/%s?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC&useSSL=%s&allowPublicKeyRetrieval=true&connectTimeout=%d&socketTimeout=%d",
+                "jdbc:mysql://%s:%d/%s?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC&useSSL=%s&allowPublicKeyRetrieval=%s&connectTimeout=%d&socketTimeout=%d",
                 host,
                 port,
                 databaseName,
                 Boolean.toString(useSsl),
+                Boolean.toString(!useSsl),
                 AppConfig.getDbConnectTimeoutMs(),
                 AppConfig.getDbSocketTimeoutMs()
         );

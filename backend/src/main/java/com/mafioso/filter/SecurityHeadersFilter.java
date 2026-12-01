@@ -1,5 +1,7 @@
 package com.mafioso.filter;
 
+import com.mafioso.config.AppConfig;
+
 import javax.servlet.Filter;
 import javax.servlet.FilterChain;
 import javax.servlet.FilterConfig;
@@ -28,6 +30,10 @@ public class SecurityHeadersFilter implements Filter {
             httpResp.setHeader("X-Content-Type-Options", "nosniff");
             httpResp.setHeader("X-Frame-Options", "SAMEORIGIN");
             httpResp.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+            httpResp.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+            if (request != null && request.isSecure() && AppConfig.isProduction()) {
+                httpResp.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+            }
         }
         chain.doFilter(request, response);
     }

@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+!.env.production.example
 
 # Local Docker Compose overrides (per-developer ports/tools)
 compose.override.yaml
@@ -28,6 +29,7 @@ storage/
 uploads/
 backups/
 *.sql.gz
+*.tar.gz
 
 # IDE & OS artifacts
 .idea/
