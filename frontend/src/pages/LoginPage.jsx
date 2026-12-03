@@ -84,9 +84,6 @@ export function LoginPage() {
             <h1 id="login-heading" className="auth-title">
               Sign in to MAFIOSO
             </h1>
-            <p className="auth-subtitle">
-              Unified sign-in for students, consultants, and platform administrators
-            </p>
           </div>
 
           {sessionExpiredNotice && (

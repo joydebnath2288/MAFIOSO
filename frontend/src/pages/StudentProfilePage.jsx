@@ -249,21 +249,20 @@ export function StudentProfilePage() {
                 </div>
 
                 <div className="form-field">
-                  <label htmlFor="prof-gender" className="form-label">
-                    Gender <span className="form-label-optional">(optional)</span>
-                  </label>
+                  <label htmlFor="prof-gender" className="form-label">Gender</label>
                   <select
                     id="prof-gender"
-                    className="form-input"
+                    className={`form-input${fieldErrors.gender ? ' form-input-error' : ''}`}
                     value={form.gender}
                     onChange={(e) => updateField('gender', e.target.value)}
                     disabled={saving}
                   >
-                    <option value="">Prefer not to specify</option>
+                    <option value="">Select gender</option>
                     <option value="Female">Female</option>
                     <option value="Male">Male</option>
                     <option value="Other">Other</option>
                   </select>
+                  {fieldErrors.gender && <span className="field-error">{fieldErrors.gender}</span>}
                 </div>
 
                 <div className="form-field">
@@ -490,49 +489,63 @@ export function StudentProfilePage() {
                   <input
                     id="prof-ielts"
                     type="text"
-                    className="form-input"
+                    className={`form-input${fieldErrors.ieltsScore ? ' form-input-error' : ''}`}
                     placeholder="e.g. 7.0 overall (6.5 min)"
                     value={form.ieltsScore}
                     onChange={(e) => updateField('ieltsScore', e.target.value)}
                     disabled={saving}
                   />
+                  {fieldErrors.ieltsScore && <span className="field-error">{fieldErrors.ieltsScore}</span>}
                 </div>
 
                 <div className="form-field">
-                  <label htmlFor="prof-pte" className="form-label">PTE score</label>
+                  <label htmlFor="prof-pte" className="form-label">
+                    PTE score <span className="form-label-optional">(Optional)</span>
+                  </label>
                   <input
                     id="prof-pte"
                     type="text"
-                    className="form-input"
+                    className={`form-input${fieldErrors.pteScore ? ' form-input-error' : ''}`}
+                    placeholder="e.g. 65 overall (if applicable)"
                     value={form.pteScore}
                     onChange={(e) => updateField('pteScore', e.target.value)}
                     disabled={saving}
                   />
+                  {fieldErrors.pteScore && <span className="field-error">{fieldErrors.pteScore}</span>}
                 </div>
 
                 <div className="form-field">
-                  <label htmlFor="prof-toefl" className="form-label">TOEFL score</label>
+                  <label htmlFor="prof-toefl" className="form-label">
+                    TOEFL score <span className="form-label-optional">(Optional)</span>
+                  </label>
                   <input
                     id="prof-toefl"
                     type="text"
-                    className="form-input"
+                    className={`form-input${fieldErrors.toeflScore ? ' form-input-error' : ''}`}
+                    placeholder="e.g. 95 overall (if applicable)"
                     value={form.toeflScore}
                     onChange={(e) => updateField('toeflScore', e.target.value)}
                     disabled={saving}
                   />
+                  {fieldErrors.toeflScore && <span className="field-error">{fieldErrors.toeflScore}</span>}
                 </div>
 
                 <div className="form-field">
-                  <label htmlFor="prof-other-eng" className="form-label">Other English qualification</label>
+                  <label htmlFor="prof-other-eng" className="form-label">
+                    Other English qualification <span className="form-label-optional">(optional)</span>
+                  </label>
                   <input
                     id="prof-other-eng"
                     type="text"
-                    className="form-input"
+                    className={`form-input${fieldErrors.otherEnglishQualification ? ' form-input-error' : ''}`}
                     placeholder="e.g. Medium of Instruction letter"
                     value={form.otherEnglishQualification}
                     onChange={(e) => updateField('otherEnglishQualification', e.target.value)}
                     disabled={saving}
                   />
+                  {fieldErrors.otherEnglishQualification && (
+                    <span className="field-error">{fieldErrors.otherEnglishQualification}</span>
+                  )}
                 </div>
               </div>
             </section>

@@ -93,7 +93,7 @@ public final class ConsultancyValidationUtil {
             }
         }
 
-        validateOptionalText(req.getGender(), "gender", 32, errors);
+        validateRequiredText(req.getGender(), "gender", "Gender", 1, 32, errors);
         validateOptionalText(req.getNationality(), "nationality", 80, errors);
         validateOptionalText(req.getPresentAddress(), "presentAddress", 500, errors);
         validateOptionalText(req.getPermanentAddress(), "permanentAddress", 500, errors);

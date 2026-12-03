@@ -52,6 +52,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 /**
  * Unit tests covering Milestone 4 consultancy workflow: student profile, application reference generation,
@@ -119,6 +120,7 @@ public class ConsultancyWorkflowServiceTest {
         req.setFullName("Ayesha Rahman Khan");
         req.setPhoneNumber("+8801711000111");
         req.setDateOfBirth("2002-05-14");
+        req.setGender("Female");
         req.setNationality("Bangladeshi");
         req.setPresentAddress("Dhanmondi, Dhaka");
         req.setPassportNumber("BD9876543");
@@ -126,6 +128,9 @@ public class ConsultancyWorkflowServiceTest {
         req.setPassportExpiryDate("2032-01-09");
         req.setHighestQualification("Bachelor of Science");
         req.setIeltsScore("7.0");
+        req.setPteScore("");
+        req.setToeflScore("");
+        req.setOtherEnglishQualification("");
         req.setPreferredDegreeLevel("MSc");
         req.setPreferredSubject("Computer Science");
         req.setEstimatedBudget("22000");
@@ -137,6 +142,24 @@ public class ConsultancyWorkflowServiceTest {
         assertEquals("MSc", saved.getPreferredDegreeLevel());
         assertEquals(100, saved.getCompletionPercent());
         assertTrue(saved.getMissingFields().isEmpty());
+    }
+
+    @Test
+    public void rejectsStudentProfileWithoutGender() throws Exception {
+        StudentProfileRequest req = new StudentProfileRequest();
+        req.setFullName("Ayesha Rahman Khan");
+        req.setPhoneNumber("+8801711000111");
+        req.setGender("");
+
+        try {
+            profileService.updateOwnProfile(studentA.getId(), req);
+            fail("Expected ValidationException when gender is blank");
+        } catch (ValidationException ex) {
+            assertTrue(ex.getFieldErrors().containsKey("gender"));
+        }
+
+        StudentProfileResponse incomplete = StudentProfileResponse.from(studentA, null);
+        assertTrue(incomplete.getMissingFields().contains("Gender"));
     }
 
     @Test

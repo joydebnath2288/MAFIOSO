@@ -105,7 +105,7 @@ public class StudentProfileResponse {
         }
 
         List<String> missing = computeMissingFields(dto);
-        int totalRequiredItems = 11;
+        int totalRequiredItems = 12;
         int completedItems = Math.max(0, totalRequiredItems - missing.size());
         dto.setCompletionPercent((int) Math.round((completedItems * 100.0) / totalRequiredItems));
         dto.setMissingFields(Collections.unmodifiableList(missing));
@@ -116,6 +116,7 @@ public class StudentProfileResponse {
         List<String> missing = new ArrayList<String>();
         if (isBlank(dto.getPhoneNumber())) missing.add("Phone number");
         if (isBlank(dto.getDateOfBirth())) missing.add("Date of birth");
+        if (isBlank(dto.getGender())) missing.add("Gender");
         if (isBlank(dto.getNationality())) missing.add("Nationality");
         if (isBlank(dto.getPresentAddress())) missing.add("Present address");
         if (isBlank(dto.getPassportNumber())) missing.add("Passport number");
