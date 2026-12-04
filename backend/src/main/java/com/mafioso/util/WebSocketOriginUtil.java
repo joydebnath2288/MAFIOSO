@@ -1,5 +1,7 @@
 package com.mafioso.util;
 
+import com.mafioso.config.AppConfig;
+
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Locale;
@@ -14,9 +16,16 @@ public final class WebSocketOriginUtil {
     }
 
     public static boolean isOriginAllowed(String originHeader, String hostHeader, String forwardedHostHeader) {
+        return isOriginAllowed(originHeader, hostHeader, forwardedHostHeader, !AppConfig.isProduction());
+    }
+
+    public static boolean isOriginAllowed(String originHeader,
+                                          String hostHeader,
+                                          String forwardedHostHeader,
+                                          boolean allowMissingOrigin) {
         if (originHeader == null || originHeader.trim().isEmpty()) {
-            // Non-browser clients (e.g. CLI/integration tests) may omit Origin; authentication still applies.
-            return true;
+            // Non-browser clients (e.g. CLI/integration tests) may omit Origin outside production; authentication still applies.
+            return allowMissingOrigin;
         }
 
         URI originUri;
